@@ -117,7 +117,7 @@ with sync_playwright() as p:
         pg = ctx.new_page()
         pg.on('console', lambda m, n=name: errors.append(f'{n} console: {m.text[:200]}') if m.type == 'error' and not any(s in m.text for s in IGN) else None)
         pg.on('pageerror', lambda e, n=name: errors.append(f'{n} pageerror: {e}'))
-        pg.route(re.compile(r'https://spafeayjscsmfyqcctrh\.supabase\.co/.*'), handle)
+        pg.route(re.compile(r'https://kghpyzmhvmenpoaqzwpr\.supabase\.co/.*'), handle)
         pg.add_init_script('window.print = () => { window.__printed = (window.__printed||0) + 1; };')
         pg.goto('http://127.0.0.1:8770/index.html'); pg.wait_for_selector('#lf2', timeout=8000); pg.wait_for_timeout(300)
         pg.screenshot(path=f'{OUT}/{name}-login.png')

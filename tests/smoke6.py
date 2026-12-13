@@ -214,7 +214,7 @@ def login(b, vw, name, touch):
     pg = ctx.new_page()
     pg.on('console', lambda m, n=name: errors.append(f'{n} console: {m.text[:300]}') if m.type == 'error' and not any(s in m.text for s in IGN) else None)
     pg.on('pageerror', lambda e, n=name: errors.append(f'{n} pageerror: {e}'))
-    pg.route(re.compile(r'https://spafeayjscsmfyqcctrh\.supabase\.co/.*'), handle)
+    pg.route(re.compile(r'https://kghpyzmhvmenpoaqzwpr\.supabase\.co/.*'), handle)
     pg.goto('http://127.0.0.1:8772/index.html'); pg.wait_for_selector('#lf2', timeout=8000)
     pg.fill('#lu', 'caleb'); pg.fill('#lp', 'whatever1'); pg.click('#lf2 button')
     pg.wait_for_selector('.dash-top', timeout=8000); pg.wait_for_timeout(400)

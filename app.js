@@ -595,7 +595,7 @@ async function loadLookups() {
   if (settings) state.settings = settings;
 }
 const NAV = () => [
-  ['home', 'Dashboard', 'dashboard'], ['schedule', 'Schedule', 'schedule'], ['workorders', 'Work orders', 'workorders'], ['needs', 'Needs done', 'needs'], ['notes', 'My notes', 'note'], ['vault', 'Vault', 'brain'],
+  ['home', 'Dashboard', 'dashboard'], ['vans', 'Vans', 'truck'], ['schedule', 'Schedule', 'schedule'], ['workorders', 'Work orders', 'workorders'], ['needs', 'Needs done', 'needs'], ['notes', 'My notes', 'note'], ['vault', 'Vault', 'brain'],
   ...(isStaff() ? [['invoices', 'Invoices', 'invoices'], ['bills', 'Bills', 'bills'], ['orders', 'Parts orders', 'orders'], ['receiving', 'Receiving', 'receive']] : []),
   ['time', 'Time clock', 'clock'], ['inventory', 'Inventory', 'inventory'], ['scan', 'Scan', 'scan'], ...(isStaff() ? [['customers', 'Customers', 'customers']] : []),
   null,
@@ -605,9 +605,9 @@ const NAV = () => [
   ['account', 'Account', 'account'],
 ];
 const HNAV = () => isStaff()
-  ? [['home', 'Dashboard', 1], ['schedule', 'Schedule', 1], ['workorders', 'Work orders', 1], ['invoices', 'Invoices', 1], ['inventory', 'Inventory', 1],
+  ? [['home', 'Dashboard', 1], ['vans', 'Vans', 1], ['schedule', 'Schedule', 1], ['workorders', 'Work orders', 1], ['invoices', 'Invoices', 1], ['inventory', 'Inventory', 1],
      ['needs', 'Needs done', 2], ['vault', 'Vault', 2], ['orders', 'Parts orders', 2], ['customers', 'Customers', 2], ['receiving', 'Receiving', 3], ['bills', 'Bills', 3], ['reports', 'Reports', 3]]
-  : [['home', 'Dashboard', 1], ['schedule', 'Schedule', 1], ['workorders', 'Work orders', 1], ['vault', 'Vault', 1], ['needs', 'Needs done', 1], ['time', 'Time clock', 1],
+  : [['home', 'Dashboard', 1], ['vans', 'Vans', 1], ['schedule', 'Schedule', 1], ['workorders', 'Work orders', 1], ['vault', 'Vault', 1], ['needs', 'Needs done', 1], ['time', 'Time clock', 1],
      ['inventory', 'Inventory', 2], ['scan', 'Scan', 2], ['notes', 'My notes', 3]];
 function renderShell() {
   app.classList.remove('out', 'drawer');
@@ -619,7 +619,7 @@ function renderShell() {
   $('#me').innerHTML = `<b>${esc(state.me.full_name)}</b><span>${esc(ROLE[state.me.role])}</span>`;
   $('#who2').textContent = state.me.full_name;
   renderChip();
-  $('#tabbar').innerHTML = [['home', 'Dashboard', 'dashboard'], ['schedule', 'Schedule', 'schedule'], ['workorders', 'Jobs', 'workorders'], ['scan', 'Scan', 'scan']]
+  $('#tabbar').innerHTML = [['home', 'Dashboard', 'dashboard'], ['vans', 'Vans', 'truck'], ['schedule', 'Schedule', 'schedule'], ['workorders', 'Jobs', 'workorders']]
     .map(n => `<a href="#${n[0]}" data-r="${n[0]}">${icon(n[2])}${n[1]}</a>`).join('') + `<button id="more">${icon('menu')}More</button>`;
   $('#more').onclick = () => app.classList.toggle('drawer');
   $('#scrim').onclick = () => { app.classList.remove('drawer'); $('#hmore')?.setAttribute('aria-expanded', 'false'); };
@@ -5431,7 +5431,103 @@ async function viewVaultCheck(_, token) {
   $$('tr[data-id]').forEach(tr => { tr.onclick = () => { location.hash = `vitem-${tr.dataset.id}`; }; });
 }
 
-const ROUTES = { home: viewHome, time: viewTime, schedule: viewSchedule, scan: viewScan, inventory: viewInventory, item: viewItem, 'new-item': viewNewItem, workorders: viewWorkOrders, wo: viewWO, 'new-wo': viewNewWO, customers: viewCustomers, customer: viewCustomer, employees: viewEmployees, import: viewImport, account: viewAccount,
+/* ---------- Vans (L&J) ----------
+   Each van and when it's out. Vanderbeek's schedule shows only the van number, out and back
+   (through the van-schedule edge function); notes and everything else stay with L&J. */
+const fmtOut = iso => new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function vanDialog(v, after) {
+  const isNew = !v.id;
+  openDialog(isNew ? 'Add a van' : `Van ${v.van_number}`, `<form id="vnf">
+    <div class="grid2"><div class="field"><label for="vn1">Van number</label><input id="vn1" name="van_number" required value="${esc(v.van_number || '')}" placeholder="12" autocomplete="off"></div>
+      <div class="field"><label for="vn2">What it is</label><input id="vn2" name="description" value="${esc(v.description || '')}" placeholder="2022 Ford Transit 350" autocomplete="off"></div></div>
+    <div class="grid2"><div class="field"><label for="vn3">Plate</label><input id="vn3" name="plate" value="${esc(v.plate || '')}" autocomplete="off"></div>
+      <div class="field"><label for="vn4">VIN</label><input id="vn4" name="vin" value="${esc(v.vin || '')}" autocomplete="off"></div></div>
+    <div class="field"><label for="vn5">Notes</label><textarea id="vn5" name="notes">${esc(v.notes || '')}</textarea></div>
+    ${isNew ? '' : `<label class="check"><input type="checkbox" name="active" ${v.active ? 'checked' : ''}>In service</label>`}
+    <div class="row" style="margin-top:14px"><button class="primary">${isNew ? 'Add van' : 'Save'}</button></div></form>`);
+  $('#vnf', dlg).onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, x = fd(f);
+    if (!x.van_number) return;
+    const row = { van_number: x.van_number, description: blank(x.description), plate: blank(x.plate), vin: blank(x.vin), notes: blank(x.notes) };
+    if (!isNew) row.active = f.active.checked;
+    await busy(e.submitter, async () => {
+      if (isNew) await q(sb.from('vans').insert(row)); else await q(sb.from('vans').update(row).eq('id', v.id));
+      closeDialog(); ok(isNew ? 'Van added' : 'Saved'); await after();
+    });
+  };
+  if (isNew && finePointer()) $('#vn1', dlg).focus();
+}
+function tripDialog(t, vans, after) {
+  const isNew = !t.id;
+  const canDelete = !isNew && (isStaff() || t.created_by === state.me.id);
+  const list = vans.filter(v => v.active || v.id === t.van_id);
+  openDialog(isNew ? 'Van going out' : 'Van trip', `<form id="vtf">
+    <div class="field"><label for="vt1">Van</label><select id="vt1" name="van_id" required><option value="">Pick a van</option>${list.map(v => `<option value="${v.id}" ${v.id === t.van_id ? 'selected' : ''}>Van ${esc(v.van_number)}${v.description ? ` · ${esc(v.description)}` : ''}</option>`).join('')}</select></div>
+    <div class="grid2"><div class="field"><label for="vt2">Goes out</label><input id="vt2" name="out_at" type="datetime-local" required value="${esc(localInput(t.out_at))}"></div>
+      <div class="field"><label for="vt3">Comes back</label><input id="vt3" name="back_at" type="datetime-local" required value="${esc(localInput(t.back_at))}"></div></div>
+    <div class="field"><label for="vt4">Notes</label><textarea id="vt4" name="notes" placeholder="Stays with L&amp;J. Vanderbeek only sees the van number and the times.">${esc(t.notes || '')}</textarea></div>
+    <div class="row" style="margin-top:14px"><button class="primary">Save</button>
+      ${canDelete ? '<button type="button" class="quiet danger" id="vtdel">Delete</button>' : ''}</div></form>`);
+  $('#vtf', dlg).onsubmit = async e => {
+    e.preventDefault();
+    const x = fd(e.target);
+    if (!x.van_id || !x.out_at || !x.back_at) return;
+    const out = new Date(x.out_at), back = new Date(x.back_at);
+    if (!(back > out)) { toast('Comes back has to be after goes out', 'err'); return; }
+    const row = { van_id: Number(x.van_id), out_at: out.toISOString(), back_at: back.toISOString(), notes: blank(x.notes) };
+    await busy(e.submitter, async () => {
+      if (isNew) await q(sb.from('van_trips').insert(row)); else await q(sb.from('van_trips').update(row).eq('id', t.id));
+      closeDialog(); ok('Saved'); await after();
+    });
+  };
+  const del = $('#vtdel', dlg);
+  if (del) del.onclick = guard(async () => { if (!await confirmBox('Delete', 'Delete this trip?', 'Delete', true)) return; await q(sb.from('van_trips').delete().eq('id', t.id)); closeDialog(); ok('Deleted'); await after(); });
+}
+async function viewVans(_, token) {
+  main.innerHTML = `${ph('Vans', 'When each van goes out and comes back. Vanderbeek’s schedule shows the van number and these times, nothing else.',
+    `<button class="primary" id="vtnew">${icon('plus')}Van going out</button>${isStaff() ? `<button id="vnnew">${icon('truck')}Add a van</button>` : ''}`)}
+    <section class="panel" id="vtrips">${skel()}</section>
+    <section class="panel" id="vlist">${skel(2)}</section>`;
+  let vans = [], trips = [];
+  const vanNo = id => vans.find(v => v.id === id)?.van_number || '?';
+  const draw = () => {
+    const now = new Date();
+    const outNow = trips.filter(t => new Date(t.out_at) <= now && new Date(t.back_at) > now);
+    const coming = trips.filter(t => new Date(t.out_at) > now);
+    const row = t => `<tr class="click" data-trip="${t.id}"><td><b>Van ${esc(vanNo(t.van_id))}</b></td><td>${esc(fmtOut(t.out_at))}</td><td>${esc(fmtOut(t.back_at))}</td><td class="muted">${esc(t.notes || '')}</td></tr>`;
+    const table = (title, list, none) => `<div class="hd"><h2>${title}</h2><span class="muted">${list.length || ''}</span></div>${list.length
+      ? `<div class="scroll"><table class="stack"><thead><tr><th>Van</th><th>Goes out</th><th>Comes back</th><th>Notes</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`
+      : `<div class="bd muted">${none}</div>`}`;
+    $('#vtrips').innerHTML = table('Out now', outNow, 'No vans out right now.') + table('Coming up', coming, 'Nothing booked. Press “Van going out” to add one.');
+    $('#vlist').innerHTML = `<div class="hd"><h2>Vans</h2><span class="muted">${vans.filter(v => v.active).length || ''}</span></div>${vans.length
+      ? `<div class="scroll"><table class="stack"><thead><tr><th>Van</th><th>What it is</th><th>Plate</th><th>Status</th></tr></thead><tbody>${vans.map(v => {
+          const out = outNow.find(t => t.van_id === v.id);
+          return `<tr class="${isStaff() ? 'click' : ''}" data-van="${v.id}"><td><b>Van ${esc(v.van_number)}</b></td><td>${esc(v.description || '')}</td><td>${esc(v.plate || '')}</td><td>${!v.active ? '<span class="tag">Out of service</span>' : out ? `<span class="tag urgent">Out until ${esc(fmtOut(out.back_at))}</span>` : 'Here'}</td></tr>`;
+        }).join('')}</tbody></table></div>`
+      : `<div class="empty">${icon('truck')}<b>No vans yet</b>${isStaff() ? 'Press “Add a van” to put your first one in.' : 'Ask the office to add the vans.'}</div>`}`;
+    $$('tr[data-trip]').forEach(tr => { tr.onclick = () => tripDialog(trips.find(t => t.id === Number(tr.dataset.trip)), vans, load); });
+    if (isStaff()) $$('tr[data-van]').forEach(tr => { tr.onclick = () => vanDialog(vans.find(v => v.id === Number(tr.dataset.van)), load); });
+  };
+  const load = async () => {
+    const [v, t] = await Promise.all([
+      q(sb.from('vans').select('*').order('active', { ascending: false }).order('van_number')),
+      q(sb.from('van_trips').select('*').gt('back_at', new Date().toISOString()).order('out_at').limit(500)),
+    ]);
+    if (!live(token)) return;
+    vans = v; trips = t;
+    draw();
+  };
+  $('#vtnew').onclick = () => { if (!vans.some(v => v.active)) { toast(isStaff() ? 'Add a van first' : 'Ask the office to add the vans first', 'err'); return; } tripDialog({}, vans, load); };
+  const vn = $('#vnnew'); if (vn) vn.onclick = () => vanDialog({}, load);
+  await load();
+  let kick = 0;
+  state.channel = sb.channel('vans-' + Math.random().toString(36).slice(2))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'van_trips' }, () => { clearTimeout(kick); kick = setTimeout(() => { if (!dlg.open && live(token)) load().catch(() => {}); }, 500); })
+    .subscribe();
+}
+
+const ROUTES = { home: viewHome, vans: viewVans, time: viewTime, schedule: viewSchedule, scan: viewScan, inventory: viewInventory, item: viewItem, 'new-item': viewNewItem, workorders: viewWorkOrders, wo: viewWO, 'new-wo': viewNewWO, customers: viewCustomers, customer: viewCustomer, employees: viewEmployees, import: viewImport, account: viewAccount,
   'new-est': (id, token) => viewNewWO(id, token, 'estimate'), needs: viewNeeds, notes: viewNotes, note: viewNote, receiving: viewReceiving, receive: viewReceive, sales: viewSales, jobs: viewJobs, job: viewJob, invoices: viewInvoices, invoice: viewInvoice, bills: viewBills, orders: viewOrders, po: viewPO, reports: viewReports,
   vault: viewVault, vitem: viewVaultEntry, vedit: viewVaultEdit, vnew: (_, token) => viewVaultEdit(null, token), vcheck: viewVaultCheck };
 

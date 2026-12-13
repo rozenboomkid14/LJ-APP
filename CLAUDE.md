@@ -11,12 +11,30 @@ Rules Caleb set for L&J:
 - **One link to Vanderbeek, read-only:** Vanderbeek's schedule may show L&J vans, with only the van number
   and when it goes out and comes back. No driver, customer, destination or money leaves L&J.
 
-State as of 2026-12-13:
-- `config.js` is blank on purpose until L&J's Supabase project is created (waiting on Caleb's OK).
-- No `CNAME`: the Vanderbeek one was removed. L&J's domain isn't picked yet. GitHub Pages isn't set up.
-- Names say L&J Transport, but `brand/` still holds Vanderbeek's logo and truck photos. Replace them.
-- Still to decide with Caleb: what's rented, day/week/mile rates, deposits, check-out and return photos,
-  rental agreement and license on file.
+Where L&J's pieces live:
+- Database, logins, files: Supabase project `lj-transport`, id `kghpyzmhvmenpoaqzwpr`, us-east-2. Its
+  structure was copied from Vanderbeek's migration history (everything except the weekly backup job and
+  backup key, and the two test-number resets), so all the Vanderbeek tables and rules exist here too.
+- Edge functions: `employees` (same as Vanderbeek) and `van-schedule` (below). No `backup` function or
+  weekly backup job yet, so the Backups part of Account won't work until that's set up.
+- First admin: the app shows the first-time setup screen; the one-time setup code was given to Caleb.
+- Tests: `tests/` now point at `kghpyzmhvmenpoaqzwpr`. `tests/smoke11.py` covers the Vans page.
+
+Vans and the link to Vanderbeek:
+- Tables `vans` (van_number, description, plate, vin, active, notes) and `van_trips` (van_id, out_at,
+  back_at, notes, created_by). A van can't have overlapping trips (trigger `private.van_trips_no_overlap`).
+  Everyone active can read and add trips; only admin/office manage vans; techs delete only their own trips.
+- Page `#vans` (`viewVans` in app.js) lists Out now, Coming up and the vans.
+- Edge function `van-schedule` (verify_jwt off, checks the caller itself): Vanderbeek's app POSTs
+  `{from, to}` with its own employee's access token. The function asks Vanderbeek's project whether that
+  token belongs to an active Vanderbeek employee, then returns only `{van, out, back}` per trip. Keep it
+  that way: never add customer, driver, destination, notes or money fields to its answer.
+
+Still to do:
+- `brand/` still holds Vanderbeek's logo and truck photos. Replace them.
+- No `CNAME` and no GitHub Pages yet; L&J's domain isn't picked.
+- Rework the shop screens for rentals. Still to decide with Caleb: what's rented, day/week/mile rates,
+  deposits, check-out and return photos, rental agreement and license on file.
 
 ---
 
