@@ -46,8 +46,12 @@ Rentals (built 2026-12-14; admin and office only, techs see none of it):
   Code is the block from `/* Fleet: the units` to `const ROUTES` in app.js.
 - Tests: `tests/smoke11.py` (Fleet), `tests/smoke13.py` (rentals, photos, paperwork, licenses, tech limits).
 
+Brand (2026-12-13): `brand/logo.*` is L&J's block flag logo Caleb picked (full color, for white: side menu,
+sign-in, printouts); `brand/logo-white.*` has white lettering for the navy top bar; the `.svg` files are the
+vector masters. `icons/` are L&J too. The sign-in screen has no photo, just the logo over the form.
+
 Still to do:
-- `brand/` still holds Vanderbeek's logo and truck photos. Replace them.
+- `brand/trucks-band.jpg` (dashboard band) is still Vanderbeek's trucks. Replace it when L&J has a photo.
 - Domain: `landjtransport.com` (`CNAME` file), DNS at Squarespace, served by GitHub Pages from `main`.
 - The shop screens (work orders, parts, vault) are still there from Vanderbeek; trim what L&J doesn't use.
 

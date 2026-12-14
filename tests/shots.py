@@ -108,7 +108,7 @@ def handle(route, request):
         if path.startswith('object/backups/') and request.method == 'GET':
             return route.fulfill(status=200, headers={'content-type': 'application/zip', 'access-control-allow-origin': '*'}, body=b'PK\x05\x06' + b'\x00' * 18)
         if path.startswith('object/sign/') and request.method == 'GET':
-            return route.fulfill(status=200, headers={'content-type': 'image/jpeg', 'access-control-allow-origin': '*'}, path=_os.path.join(REPO, 'brand/trucks-login.jpg'))
+            return route.fulfill(status=200, headers={'content-type': 'image/jpeg', 'access-control-allow-origin': '*'}, path=_os.path.join(REPO, 'brand/trucks-band.jpg'))
         if path.startswith('object/sign/'):
             paths = json.loads(pdata or '{}').get('paths', [])
             return route.fulfill(status=200, headers=hdr, body=json.dumps([{'path': p_, 'signedURL': '/object/sign/wo-photos/' + p_ + '?token=x', 'error': None} for p_ in paths]))

@@ -107,7 +107,7 @@ def handle(route, request):
         if path.startswith('object/backups/') and request.method == 'GET':
             return route.fulfill(status=200, headers={'content-type': 'application/zip', 'access-control-allow-origin': '*'}, body=b'PK\x05\x06' + b'\x00' * 18)
         if path.startswith('object/sign/') and request.method == 'GET':
-            return route.fulfill(status=200, headers={'content-type': 'image/jpeg', 'access-control-allow-origin': '*'}, path=_os.path.join(REPO, 'brand/trucks-login.jpg'))
+            return route.fulfill(status=200, headers={'content-type': 'image/jpeg', 'access-control-allow-origin': '*'}, path=_os.path.join(REPO, 'brand/trucks-band.jpg'))
         if path.startswith('object/sign/'):
             paths = json.loads(pdata or '{}').get('paths', [])
             return route.fulfill(status=200, headers=hdr, body=json.dumps([{'path': p_, 'signedURL': '/object/sign/wo-photos/' + p_ + '?token=x', 'error': None} for p_ in paths]))
@@ -249,7 +249,7 @@ TABLES['invoice_files'] = [{'id': 1, 'invoice_id': 5009, 'kind': 'agreement', 'p
 INVS.append(inv(5009, C2, None, 'open', dago(7), dago(7), 130, 0, {'unit_label': 'Trailer 3, 16 ft car hauler', 'parts_total': 130, 'labor_total': 0, 'taxable_total': 0}))
 LINES.append({'id': 9, 'invoice_id': 5009, 'kind': 'rental', 'part_number': None, 'description': 'Trailer 3 rental, 2 days', 'qty': 2, 'unit_price': 65, 'unit_cost': None, 'taxable': True, 'item_id': None, 'employee_id': None, 'line_total': 130, 'sort': 1})
 RPC_EXTRA['create_rental_invoice'] = 5009
-JPG = open(_os.path.join(REPO, 'brand/trucks-login.jpg'), 'rb').read()
+JPG = open(_os.path.join(REPO, 'brand/trucks-band.jpg'), 'rb').read()
 PDF = b'%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'
 def files(pg, sel, name, data, mime):
     pg.set_input_files(sel, files=[{'name': name, 'mimeType': mime, 'buffer': data}])

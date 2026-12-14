@@ -527,8 +527,8 @@ async function showLogin(msg = '') {
   $('#side').hidden = $('#topbar').hidden = $('#tabbar').hidden = true;
   let setup = false;
   try { setup = await q(sb.rpc('setup_needed')); } catch { /* offline or blocked */ }
-  main.innerHTML = `<div class="login"><div class="tape" aria-hidden="true"></div><div class="login-photo" role="img" aria-label="L&amp;J Transport"></div>
-    <div class="login-form"><img class="login-logo" src="brand/logo.webp" alt="L&amp;J Transport" width="900" height="396">
+  main.innerHTML = `<div class="login"><div class="tape" aria-hidden="true"></div>
+    <div class="login-form"><img class="login-logo" src="brand/logo.webp" alt="L&amp;J Transport" width="1800" height="332">
     ${msg ? `<p class="login-msg">${esc(msg)}</p>` : ''}
     <div id="lg" ${setup ? 'hidden' : ''}><h1>Sign in</h1><form id="lf2">
       <div class="field"><label for="lu">Username</label><input id="lu" name="u" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
