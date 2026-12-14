@@ -217,7 +217,7 @@ def login(b, vw, name, touch):
     pg.route(re.compile(r'https://kghpyzmhvmenpoaqzwpr\.supabase\.co/.*'), handle)
     pg.goto('http://127.0.0.1:8785/index.html'); pg.wait_for_selector('#lf2', timeout=8000)
     pg.fill('#lu', 'caleb'); pg.fill('#lp', 'whatever1'); pg.click('#lf2 button')
-    pg.wait_for_selector('.dash-top', timeout=8000); pg.wait_for_timeout(400)
+    pg.wait_for_selector('#fsched', timeout=8000); pg.wait_for_timeout(400)
     return ctx, pg
 # ---- L&J: rentals, photos, paperwork, licenses ----
 def at(days, h, m=0):
@@ -259,6 +259,32 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
     ctx, pg = login(b, (1180, 820), 'ipad', False)
     need(pg.query_selector('#hnav a[data-r=rentals]') is not None, 'Rentals not in the top bar')
+    menu = pg.eval_on_selector_all('#nav a', 'as => as.map(a => a.dataset.r)')
+    print('MENU:', menu)
+    need(menu == ['schedule', 'rentals', 'invoices', 'customers', 'vans', 'account'], f'menu wrong: {menu}')
+    need(pg.query_selector('#clockchip .chip') is None, 'time clock still in the menu')
+    for gone in ['workorders', 'inventory', 'vault', 'time', 'employees', 'orders', 'scan', 'home']:
+        pg.evaluate(f"location.hash = '{gone}'"); pg.wait_for_timeout(500)
+        need(pg.query_selector('#fsched') is not None, f'#{gone} did not go to the schedule')
+    # schedule board
+    t = ev(pg, 'schedule', 900); print('SCHED:', t.replace('\n', ' | ')[:500])
+    need('Truck 5' in t and 'Trailer 3' in t, 'units missing on the board')
+    need('#1001 Prairie Haulers' in t and 'Brakes at the shop' in t, 'rental or trip missing on the board')
+    need(pg.query_selector('.fs-chip.res') is not None and pg.query_selector('.fs-chip.oth') is not None, 'chip colors missing')
+    pg.screenshot(path=_os.path.join(OUT, 'r-ipad-schedule.png'), full_page=True)
+    td = pg.query_selector('td[data-v="2"]:not(:has(.fs-chip))')
+    td.click(); pg.wait_for_selector('#rnf')
+    need(pg.input_value('#rn1') == '2' and pg.input_value('#rn6') == '65.00', 'empty day did not start a rental for that unit')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    pg.click('.fs-chip.res'); pg.wait_for_timeout(700)
+    need(pg.evaluate('location.hash') == '#rental-1001', 'rental chip did not open the rental')
+    ev(pg, 'schedule', 700)
+    pg.click('.fs-chip.oth'); pg.wait_for_selector('#vtf'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    pg.click('#next'); pg.wait_for_timeout(600)
+    need('Week of' in pg.inner_text('#wk'), 'week label missing')
+    # invoices list
+    t = ev(pg, 'invoices', 900)
+    need('Counter sale' not in t and 'Work order' not in t, 'shop words left on Invoices')
     # list
     pg.evaluate("localStorage.removeItem('shop.rentTab')")
     t = ev(pg, 'rentals', 800); print('RENTALS:', t.replace('\n', ' | ')[:400])
@@ -338,11 +364,17 @@ with sync_playwright() as p:
     pg.click('#pwot'); files(pg, '#pwfile', 'damage-receipt.jpg', JPG, 'image/jpeg'); pg.wait_for_timeout(1200)
     need(json.loads(last(n0, 'POST', 'invoice_files') or '{}').get('kind') == 'other', 'other paperwork kind wrong')
     pg.screenshot(path=_os.path.join(OUT, 'r-ipad-invoice.png'), full_page=True)
+    n0 = len(calls)
+    pg.click('#ipay'); pg.wait_for_selector('#dlg form'); print('PAY FORM:', pg.inner_text('#dlg form').replace('\n', ' | ')[:200])
+    pg.click('#dlg form button.primary'); pg.wait_for_timeout(600)
+    need(last(n0, 'POST', 'payments') is not None or any(c[2].startswith('rpc/') and 'pay' in c[2] for c in calls[n0:]), 'payment not recorded')
     # returned rental with an invoice shows paperwork
     t = ev(pg, 'rental-1003', 900)
     need('Invoice #5009' in t and 'agreement-signed.pdf' in t, 'returned rental missing invoice or paperwork')
     # customer page: license panel and New rental
     t = ev(pg, 'customer-1', 900)
+    need('Work order' not in t and 'Units' not in t and 'Special order' not in t, 'shop panels left on customer page')
+    need('Rentals' in t, 'rentals panel missing on customer')
     need(pg.query_selector('#crent') is not None, 'New rental button missing on customer')
     need(pg.query_selector('#clic') is not None, 'license panel missing')
     print('CUSTOMER LIC:', pg.inner_text('#clic').replace('\n', ' | ')[:300])

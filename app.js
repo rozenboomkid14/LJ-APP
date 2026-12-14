@@ -580,7 +580,7 @@ async function enter(session) {
     return showLogin('This login isn’t set up as an active employee. Ask the shop admin.');
   }
   state.me = me;
-  await Promise.all([loadLookups(), loadClock()]);
+  await loadLookups();
   renderShell();
   route();
 }
@@ -595,20 +595,13 @@ async function loadLookups() {
   if (settings) state.settings = settings;
 }
 const NAV = () => [
-  ['home', 'Dashboard', 'dashboard'], ...(isStaff() ? [['rentals', 'Rentals', 'calendar']] : []), ['vans', 'Fleet', 'truck'], ['schedule', 'Schedule', 'schedule'], ['workorders', 'Work orders', 'workorders'], ['needs', 'Needs done', 'needs'], ['notes', 'My notes', 'note'], ['vault', 'Vault', 'brain'],
-  ...(isStaff() ? [['invoices', 'Invoices', 'invoices'], ['bills', 'Bills', 'bills'], ['orders', 'Parts orders', 'orders'], ['receiving', 'Receiving', 'receive']] : []),
-  ['time', 'Time clock', 'clock'], ['inventory', 'Inventory', 'inventory'], ['scan', 'Scan', 'scan'], ...(isStaff() ? [['customers', 'Customers', 'customers']] : []),
+  ['schedule', 'Schedule', 'schedule'], ...(isStaff() ? [['rentals', 'Rentals', 'calendar'], ['invoices', 'Invoices', 'invoices'], ['customers', 'Customers', 'customers']] : []), ['vans', 'Fleet', 'truck'],
   null,
-  ...(isStaff() ? [['sales', 'Sales', 'trend'], ['reports', 'Reports', 'reports']] : []),
-  ...(isAdmin() ? [['employees', 'Employees', 'employees']] : []),
-  ...(isStaff() ? [['import', 'Import', 'import']] : []),
   ['account', 'Account', 'account'],
 ];
 const HNAV = () => isStaff()
-  ? [['home', 'Dashboard', 1], ['rentals', 'Rentals', 1], ['vans', 'Fleet', 1], ['schedule', 'Schedule', 1], ['workorders', 'Work orders', 1], ['invoices', 'Invoices', 1], ['inventory', 'Inventory', 1],
-     ['needs', 'Needs done', 2], ['vault', 'Vault', 2], ['orders', 'Parts orders', 2], ['customers', 'Customers', 2], ['receiving', 'Receiving', 3], ['bills', 'Bills', 3], ['reports', 'Reports', 3]]
-  : [['home', 'Dashboard', 1], ['vans', 'Fleet', 1], ['schedule', 'Schedule', 1], ['workorders', 'Work orders', 1], ['vault', 'Vault', 1], ['needs', 'Needs done', 1], ['time', 'Time clock', 1],
-     ['inventory', 'Inventory', 2], ['scan', 'Scan', 2], ['notes', 'My notes', 3]];
+  ? [['schedule', 'Schedule', 1], ['rentals', 'Rentals', 1], ['invoices', 'Invoices', 1], ['customers', 'Customers', 1], ['vans', 'Fleet', 1]]
+  : [['schedule', 'Schedule', 1], ['vans', 'Fleet', 1]];
 function renderShell() {
   app.classList.remove('out', 'drawer');
   $('#side').hidden = $('#topbar').hidden = $('#tabbar').hidden = false;
@@ -618,8 +611,8 @@ function renderShell() {
   $('#hmore').onclick = () => { app.classList.toggle('drawer'); $('#hmore').setAttribute('aria-expanded', app.classList.contains('drawer')); };
   $('#me').innerHTML = `<b>${esc(state.me.full_name)}</b><span>${esc(ROLE[state.me.role])}</span>`;
   $('#who2').textContent = state.me.full_name;
-  renderChip();
-  $('#tabbar').innerHTML = [['home', 'Dashboard', 'dashboard'], ...(isStaff() ? [['rentals', 'Rentals', 'calendar']] : []), ['vans', 'Fleet', 'truck'], ['schedule', 'Schedule', 'schedule'], ...(isStaff() ? [] : [['workorders', 'Jobs', 'workorders']])]
+  $('#clockchip').innerHTML = $('#clock2').innerHTML = '';
+  $('#tabbar').innerHTML = [['schedule', 'Schedule', 'schedule'], ...(isStaff() ? [['rentals', 'Rentals', 'calendar'], ['invoices', 'Invoices', 'invoices'], ['customers', 'Customers', 'customers']] : [['vans', 'Fleet', 'truck']])]
     .map(n => `<a href="#${n[0]}" data-r="${n[0]}">${icon(n[2])}${n[1]}</a>`).join('') + `<button id="more">${icon('menu')}More</button>`;
   $('#more').onclick = () => app.classList.toggle('drawer');
   $('#scrim').onclick = () => { app.classList.remove('drawer'); $('#hmore')?.setAttribute('aria-expanded', 'false'); };
@@ -642,14 +635,13 @@ async function route() {
   app.classList.remove('drawer');
   $('#hmore')?.setAttribute('aria-expanded', 'false');
   if (dlg.open) closeDialog();
-  const h = decodeURIComponent(location.hash.slice(1)) || 'home';
+  const h = decodeURIComponent(location.hash.slice(1)) || 'schedule';
   const m = h.match(/^(.*?)(?:-(\d+))?$/);
   let name = m[1], id = m[2] ? Number(m[2]) : null;
-  if (!ROUTES[name] || (name === 'employees' && !isAdmin()) || (STAFF_ONLY.includes(name) && !isStaff())) { name = 'home'; id = null; }
+  if (!ROUTES[name] || (name === 'employees' && !isAdmin()) || (STAFF_ONLY.includes(name) && !isStaff())) { name = 'schedule'; id = null; }
   $$('#nav a, #tabbar a, #hnav a').forEach(a => a.classList.toggle('on', a.dataset.r === navGroup(name)));
   const token = ++routeToken;
   document.body.classList.add('busy');
-  if (name !== 'home' && name !== 'time') loadClock().catch(() => {});
   try { await ROUTES[name](id, token); if (live(token)) window.scrollTo(0, 0); }
   catch (e) {
     console.error(e);
@@ -2517,7 +2509,7 @@ function unitDialog(customerId, u) {
     };
   });
 }
-async function viewCustomer(id, token) {
+async function viewCustomerShop(id, token) {
   const staff = isStaff();
   const [c, units, wos, invs, sos] = await Promise.all([
     q(sb.from('customers').select('*').eq('id', id).maybeSingle()),
@@ -2938,42 +2930,33 @@ async function viewAccount(_, token) {
         <div class="field" style="margin:0"><label for="a2">New password again</label><input id="a2" name="p2" type="password" minlength="8" required autocomplete="new-password"></div></div>
         <div class="ft"><button class="primary">Change password</button></div></form></section>
       <section class="panel"><div class="hd"><h2>This device</h2></div><div class="bd">
-        <div class="field"><label for="a3">Label printer</label><select id="a3">${Object.entries(LABELS).map(([k, v]) => `<option value="${k}" ${k === size ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
-        ${isStaff() ? `<div class="field"><label for="a4">${matrix().length ? 'Markup % for new parts priced by hand' : 'Default markup % for new parts'}</label><input id="a4" inputmode="decimal" value="${esc(store.get('defaultMarkup', 40))}"></div>
-        <label>Line up checks on this printer, in inches</label><div class="grid2" style="margin-bottom:4px">
-          <div class="field"><label for="a10" class="muted" style="font-weight:500">Move right (use a minus to move left)</label><input id="a10" inputmode="decimal" value="${esc(store.get('checkDx', 0))}"></div>
-          <div class="field"><label for="a11" class="muted" style="font-weight:500">Move down (use a minus to move up)</label><input id="a11" inputmode="decimal" value="${esc(store.get('checkDy', 0))}"></div></div>
-        <p style="margin:0 0 14px"><button type="button" id="testchk">${icon('print')}Print a test check on plain paper</button></p>` : ''}
         <p class="small" style="margin:0">On an iPad or iPhone, open this site in Safari, tap Share, then Add to Home Screen. It opens full screen like an app.</p></div></section></div>
-    ${isAdmin() ? `<form class="panel" id="shopf"><div class="hd"><h2>Shop settings</h2></div><div class="bd"><div class="grid2">
-      <div class="field"><label for="a5">Shop name on printouts</label><input id="a5" name="shop_name" value="${esc(s.shop_name)}" required></div>
-      <div class="field"><label for="a6">Hours a tech works in a day</label><input id="a6" name="day_hours" inputmode="decimal" value="${esc(s.day_hours)}" required></div>
+    ${isAdmin() ? `<form class="panel" id="shopf"><div class="hd"><h2>Business</h2></div><div class="bd"><div class="grid2">
+      <div class="field"><label for="a5">Business name on printouts</label><input id="a5" name="shop_name" value="${esc(s.shop_name)}" required></div></div>
+      <div hidden><div class="field"><label for="a6">Hours a tech works in a day</label><input id="a6" name="day_hours" inputmode="decimal" value="${esc(s.day_hours)}" required></div>
       <div class="field"><label for="a7">Shop labor rate, per hour</label><input id="a7" name="labor_rate" inputmode="decimal" value="${esc(Number(s.labor_rate || 0).toFixed(2))}"></div>
       <div class="field"><label for="a8">Payroll week starts on</label><select id="a8" name="week_start">${DOW.map((d, i) => `<option value="${i + 1}" ${Number(s.week_start || 1) === i + 1 ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
       <div class="field"><label for="a9">Overtime after this many hours a week</label><input id="a9" name="ot_after" inputmode="decimal" value="${esc(s.ot_after ?? 40)}"></div></div>
-      <label>Days the shop is open</label><div class="row">${DOW.map((d, i) => `<label class="check" style="margin-right:10px"><input type="checkbox" name="wd" value="${i + 1}" ${s.work_days.includes(i + 1) ? 'checked' : ''}>${d}</label>`).join('')}</div></div>
-      <div class="ft"><button class="primary">Save shop settings</button></div></form>
+      <div hidden><label>Days the shop is open</label><div class="row">${DOW.map((d, i) => `<label class="check" style="margin-right:10px"><input type="checkbox" name="wd" value="${i + 1}" ${s.work_days.includes(i + 1) ? 'checked' : ''}>${d}</label>`).join('')}</div></div></div>
+      <div class="ft"><button class="primary">Save</button></div></form>
     <form class="panel" id="invf"><div class="hd"><h2>Invoices and sales tax</h2></div><div class="bd"><div class="grid2">
       <div class="field"><label for="b1">Sales tax rate, %</label><input id="b1" name="tax_rate" inputmode="decimal" value="${esc(Number(s.tax_rate || 0))}"></div>
       <div class="field"><label for="b2">Time zone</label><select id="b2" name="time_zone">${[['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific']].map(([k, v]) => `<option value="${k}" ${k === (s.time_zone || 'America/Chicago') ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <div class="field"><label for="b3">Shop phone</label><input id="b3" name="shop_phone" type="tel" value="${esc(s.shop_phone || '')}"></div>
       <div class="field"><label for="b4">Shop address, as it prints on invoices</label><textarea id="b4" name="shop_address" style="min-height:64px">${esc(s.shop_address || '')}</textarea></div></div>
       <div class="field"><label for="b5">Note at the bottom of every invoice</label><textarea id="b5" name="invoice_note" placeholder="Thank you for your business. Payment due per terms.">${esc(s.invoice_note || '')}</textarea></div>
-      <label class="check"><input type="checkbox" name="labor_taxable" ${s.labor_taxable ? 'checked' : ''}>Charge sales tax on labor by default</label>
-      <p class="small muted" style="margin:6px 0 0">Ask your accountant which rate applies and whether labor is taxed for your kind of work. Parts follow each part’s Taxable box. Tax-exempt customers are never charged.</p></div>
+      <input type="checkbox" name="labor_taxable" hidden ${s.labor_taxable ? 'checked' : ''}>
+      <p class="small muted" style="margin:6px 0 0">Ask your accountant which rate applies to rentals. Tax-exempt customers are never charged.</p></div>
       <div class="ft"><button class="primary">Save invoice settings</button></div></form>
     <form class="panel" id="numf"><div class="hd"><h2>Numbering</h2></div><div class="bd"><div class="grid3">
       <div class="field"><label for="c1n">Next invoice number</label><input id="c1n" name="invoice" inputmode="numeric" value="${nums?.invoice ?? ''}"></div>
-      <div class="field"><label for="c2n">Next work order number</label><input id="c2n" name="work_order" inputmode="numeric" value="${nums?.work_order ?? ''}"></div>
+      <div hidden><div class="field"><label for="c2n">Next work order number</label><input id="c2n" name="work_order" inputmode="numeric" value="${nums?.work_order ?? ''}"></div>
       <div class="field"><label for="c3n">Next purchase order number</label><input id="c3n" name="purchase_order" inputmode="numeric" value="${nums?.purchase_order ?? ''}"></div>
-      <div class="field"><label for="c4n">Next check number</label><input id="c4n" name="next_check" inputmode="numeric" value="${esc(s.next_check ?? '')}" placeholder="From your check paper"></div></div>
-      <p class="small muted" style="margin:0">To pick up where QuickBooks left off, set the next invoice number one past your last QuickBooks invoice. Numbers can only go up.</p></div>
+      <div class="field"><label for="c4n">Next check number</label><input id="c4n" name="next_check" inputmode="numeric" value="${esc(s.next_check ?? '')}" placeholder="From your check paper"></div></div></div>
+      <p class="small muted" style="margin:0">To pick up where your old invoices left off, set the next invoice number one past your last one. Numbers can only go up.</p></div>
       <div class="ft"><button class="primary">Save numbering</button></div></form>
-    <form class="panel" id="mxf"><div class="hd"><h2>Markup chart</h2></div><div class="bd" id="mxbox"></div>
-      <div class="ft"><span class="row"><button class="primary">Save chart</button><button type="button" id="mxrep">Reprice parts</button></span></div></form>
-    <section class="panel" id="bkp"><div class="hd"><h2>Backups</h2></div><div class="bd">${skel()}</div></section>` : ''}`;
+` : ''}`;
   $('#out').onclick = guard(async () => { await sb.auth.signOut(); });
-  $('#a3').onchange = e => { store.set('labelSize', e.target.value); ok('Label printer saved on this device'); };
   const a4 = $('#a4'); if (a4) a4.onchange = e => { const n = num(e.target.value); if (n !== null) { store.set('defaultMarkup', n); ok('Default markup saved on this device'); } };
   for (const [id, key] of [['#a10', 'checkDx'], ['#a11', 'checkDy']]) {
     const el = $(id);
@@ -3030,7 +3013,6 @@ async function viewAccount(_, token) {
       route();
     });
   };
-  if (isAdmin()) { markupChartForm($('#mxf')); backupsPanel($('#bkp')); }
 }
 
 /* Markup chart editor (admin) */
@@ -3424,9 +3406,8 @@ async function startCounterSale() {
 async function viewInvoices(_, token) {
   let tab = store.get('invTab', 'unpaid');
   if (!['unpaid', 'paid', 'void', 'all', 'aging'].includes(tab)) tab = 'unpaid';
-  main.innerHTML = `${ph('Invoices', '', `<button id="icounter">${icon('cart')}Counter sale</button>`)}
+  main.innerHTML = `${ph('Invoices', '', `<a class="btn" href="#rentals">${icon('calendar')}Rentals</a>`)}
     <div class="tabs" id="itabs2">${[['unpaid', 'Unpaid'], ['paid', 'Paid'], ['void', 'Void'], ['all', 'All'], ['aging', 'Who owes']].map(([k, v]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div><div id="ipane2">${skel()}</div>`;
-  $('#icounter').onclick = guard(startCounterSale);
   const show = async k => {
     store.set('invTab', k);
     $$('#itabs2 button').forEach(b => b.classList.toggle('on', b.dataset.t === k));
@@ -3437,7 +3418,7 @@ async function viewInvoices(_, token) {
   await show(tab);
 }
 async function invListPane(pane, tab, token) {
-  pane.innerHTML = `<section class="panel"><div class="hd"><input id="iq" data-search placeholder="Invoice number, work order number or customer" value="${esc(store.get('invQ', ''))}" autocomplete="off" aria-label="Search invoices"></div><div id="ilist">${skel()}</div></section>`;
+  pane.innerHTML = `<section class="panel"><div class="hd"><input id="iq" data-search placeholder="Invoice number or customer" value="${esc(store.get('invQ', ''))}" autocomplete="off" aria-label="Search invoices"></div><div id="ilist">${skel()}</div></section>`;
   let t = 0;
   const load = async () => {
     const text = $('#iq', pane).value.trim();
@@ -3445,15 +3426,15 @@ async function invListPane(pane, tab, token) {
     const byName = text && !/^\d+$/.test(text);
     let qb = sb.from('invoices').select(`id, invoice_date, due_date, status, total, paid, balance, work_order_id, customer_id, customers${byName ? '!inner' : ''}(name)`);
     if (tab === 'unpaid') qb = qb.eq('status', 'open'); else if (tab !== 'all') qb = qb.eq('status', tab);
-    if (/^\d+$/.test(text)) qb = qb.or(`id.eq.${text},work_order_id.eq.${text}`);
+    if (/^\d+$/.test(text)) qb = qb.eq('id', text);
     else for (const w of words(text)) qb = qb.ilike('customers.name', `%${w}%`);
     const rows = await q(qb.order(tab === 'unpaid' ? 'due_date' : 'id', { ascending: tab === 'unpaid' }).limit(300));
     if (!live(token)) return;
     const owed = rows.reduce((a, i) => a + (i.status === 'open' ? Number(i.balance) : 0), 0);
-    $('#ilist', pane).innerHTML = rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Work order</th><th>Due</th><th class="num">Total</th><th class="num">Balance</th><th>Status</th></tr></thead><tbody>
-      ${rows.map(i => `<tr class="click" data-id="${i.id}"><td><b>#${i.id}</b></td><td class="nowrap">${fmtDate(i.invoice_date)}</td><td>${esc(i.customers?.name)}</td><td>${i.work_order_id ? '#' + i.work_order_id : ''}</td><td class="nowrap">${fmtDate(i.due_date)}</td><td class="num">${money(i.total)}</td><td class="num">${i.status === 'void' ? '' : money(i.balance)}</td><td>${invBadge(i)}</td></tr>`).join('')}</tbody></table></div>
+    $('#ilist', pane).innerHTML = rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Due</th><th class="num">Total</th><th class="num">Balance</th><th>Status</th></tr></thead><tbody>
+      ${rows.map(i => `<tr class="click" data-id="${i.id}"><td><b>#${i.id}</b></td><td class="nowrap">${fmtDate(i.invoice_date)}</td><td>${esc(i.customers?.name)}</td><td class="nowrap">${fmtDate(i.due_date)}</td><td class="num">${money(i.total)}</td><td class="num">${i.status === 'void' ? '' : money(i.balance)}</td><td>${invBadge(i)}</td></tr>`).join('')}</tbody></table></div>
       ${tab === 'unpaid' ? `<div class="totals"><span class="muted">${rows.length} unpaid</span><span>Owed <b>${money(owed)}</b></span></div>` : ''}`
-      : `<div class="empty">${icon('invoices')}<b>${text ? 'No invoices match' : tab === 'unpaid' ? 'Nothing unpaid' : 'No invoices here'}</b>${!text && tab === 'unpaid' ? 'Open a finished work order and use Create invoice.' : ''}</div>`;
+      : `<div class="empty">${icon('invoices')}<b>${text ? 'No invoices match' : tab === 'unpaid' ? 'Nothing unpaid' : 'No invoices here'}</b>${!text && tab === 'unpaid' ? 'Open a rental and press Make invoice.' : ''}</div>`;
     $$('tr[data-id]', pane).forEach(tr => { tr.onclick = () => { location.hash = 'invoice-' + tr.dataset.id; }; });
   };
   $('#iq', pane).oninput = () => { clearTimeout(t); t = setTimeout(() => load().catch(fail), 300); };
@@ -5889,9 +5870,133 @@ async function licensePanel(box, c) {
   });
 }
 
-const ROUTES = { home: viewHome, vans: viewVans, rentals: viewRentals, rental: viewRental, time: viewTime, schedule: viewSchedule, scan: viewScan, inventory: viewInventory, item: viewItem, 'new-item': viewNewItem, workorders: viewWorkOrders, wo: viewWO, 'new-wo': viewNewWO, customers: viewCustomers, customer: viewCustomer, employees: viewEmployees, import: viewImport, account: viewAccount,
-  'new-est': (id, token) => viewNewWO(id, token, 'estimate'), needs: viewNeeds, notes: viewNotes, note: viewNote, receiving: viewReceiving, receive: viewReceive, sales: viewSales, jobs: viewJobs, job: viewJob, invoices: viewInvoices, invoice: viewInvoice, bills: viewBills, orders: viewOrders, po: viewPO, reports: viewReports,
-  vault: viewVault, vitem: viewVaultEntry, vedit: viewVaultEdit, vnew: (_, token) => viewVaultEdit(null, token), vcheck: viewVaultCheck };
+// L&J uses only these. The shop pages (work orders, parts, inventory, vault, time clock, employees and the rest)
+// are still in this file from Vanderbeek but can't be opened; add a route back here to bring one back.
+const ROUTES = { schedule: viewFleetSchedule, home: viewFleetSchedule, rentals: viewRentals, rental: viewRental, vans: viewVans,
+  invoices: viewInvoices, invoice: viewInvoice, customers: viewCustomers, customer: viewCustomer, account: viewAccount };
+
+
+/* Schedule: one row per unit, one column per day; rentals and other trips as bars */
+const hm = d => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
+async function viewFleetSchedule(_, token) {
+  if (!state.week) state.week = mondayOf(todayStr());
+  const staff = isStaff();
+  main.innerHTML = `${ph('Schedule', '<span id="wk"></span>', `${staff ? `<button class="primary" id="fsnew">${icon('plus')}New rental</button>` : ''}<button id="fstrip">${icon('clock')}Out without a rental</button>`)}
+    <div class="toolbar"><span class="seg"><button class="icon-only" id="prev" aria-label="Previous week">${icon('left')}</button><button id="thisw">This week</button><button class="icon-only" id="next" aria-label="Next week">${icon('right')}</button></span>
+      <span class="grow"></span><span class="fs-key"><i class="k-res"></i>Reserved<i class="k-out"></i>Out<i class="k-ret"></i>Returned<i class="k-oth"></i>Not a rental</span></div>
+    <div id="fsched">${skel(6)}</div>`;
+  let vans = [], trips = [], rents = {};
+  const load = async () => {
+    const week = state.week;
+    const from = new Date(week + 'T00:00'), to = new Date(addDays(week, 7) + 'T00:00');
+    const [v, t] = await Promise.all([
+      q(sb.from('vans').select('*').order('kind').order('van_number')),
+      q(sb.from('van_trips').select('*').lt('out_at', to.toISOString()).gt('back_at', from.toISOString()).order('out_at').limit(1000)),
+    ]);
+    const ids = [...new Set(t.map(x => x.rental_id).filter(Boolean))];
+    const r = staff && ids.length ? await q(sb.from('rentals').select('id, status, customers(name)').in('id', ids)) : [];
+    if (!live(token)) return;
+    vans = v.filter(x => x.active || t.some(y => y.van_id === x.id));
+    trips = t; rents = Object.fromEntries(r.map(x => [x.id, x]));
+    draw();
+  };
+  const label = t => {
+    if (!t.rental_id) return esc(t.notes || 'Not a rental');
+    const r = rents[t.rental_id];
+    return r ? `#${r.id} ${esc(r.customers?.name || '')}` : `Rental #${t.rental_id}`;
+  };
+  const cls = t => !t.rental_id ? 'oth' : ({ reserved: 'res', out: 'out', returned: 'ret' }[rents[t.rental_id]?.status] || 'res');
+  const when = (t, d) => {
+    const s = new Date(d + 'T00:00'), e = new Date(addDays(d, 1) + 'T00:00'), o = new Date(t.out_at), b = new Date(t.back_at);
+    const starts = o >= s, ends = b <= e;
+    return starts && ends ? `${hm(o)} to ${hm(b)}` : starts ? `Out ${hm(o)}` : ends ? `Back ${hm(b)}` : 'Out all day';
+  };
+  const onDay = (t, d) => new Date(t.out_at) < new Date(addDays(d, 1) + 'T00:00') && new Date(t.back_at) > new Date(d + 'T00:00');
+  const chip = (t, d, withUnit) => `<button class="fs-chip ${cls(t)}" data-t="${t.id}"><b>${withUnit ? esc(unitName(vans.find(v => v.id === t.van_id))) + ' · ' : ''}${when(t, d)}</b><span>${label(t)}</span></button>`;
+  const draw = () => {
+    const week = state.week, days = [...Array(7)].map((_, i) => addDays(week, i)), today = todayStr();
+    $('#wk').textContent = `Week of ${fmtDate(week)}`;
+    const box = $('#fsched');
+    if (!vans.length) { box.innerHTML = `<section class="panel"><div class="empty">${icon('truck')}<b>Nothing in the fleet yet</b>${staff ? '<a href="#vans">Add your vans, trailers and trucks on the Fleet page.</a>' : 'Ask the office to add the fleet.'}</div></section>`; return; }
+    const dayHead = d => `${new Date(d + 'T12:00').toLocaleDateString('en-US', { weekday: 'short' })} <span>${new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })}</span>`;
+    if (window.innerWidth < 760) {
+      box.innerHTML = days.map(d => {
+        const list = trips.filter(t => onDay(t, d));
+        return `<section class="panel fs-day ${d === today ? 'today' : ''}"><div class="hd"><h2>${dayHead(d)}</h2><span class="muted">${list.length ? `${list.length} out` : ''}</span></div>
+          <div class="bd">${list.length ? list.map(t => chip(t, d, true)).join('') : '<span class="muted">Everything is here.</span>'}</div></section>`;
+      }).join('');
+    } else {
+      box.innerHTML = `<section class="panel"><div class="scroll"><table class="fs-board"><thead><tr><th>Unit</th>${days.map(d => `<th class="${d === today ? 'today' : ''}">${dayHead(d)}</th>`).join('')}</tr></thead><tbody>
+        ${vans.map(v => `<tr><th><b>${esc(unitName(v))}</b><span>${esc(v.description || '')}</span></th>${days.map(d => {
+          const list = trips.filter(t => t.van_id === v.id && onDay(t, d));
+          return `<td class="${d === today ? 'today' : ''}" data-v="${v.id}" data-d="${d}">${list.map(t => chip(t, d, false)).join('')}</td>`;
+        }).join('')}</tr>`).join('')}</tbody></table></div></section>
+        ${staff ? '<p class="muted small">Tap an empty day to book that unit.</p>' : ''}`;
+    }
+    $$('.fs-chip', box).forEach(b => {
+      b.onclick = e => {
+        e.stopPropagation();
+        const t = trips.find(x => x.id === Number(b.dataset.t));
+        if (t.rental_id) { if (staff) location.hash = `rental-${t.rental_id}`; else toast(`That’s rental #${t.rental_id}. The office handles rentals.`); }
+        else tripDialog(t, vans, load);
+      };
+    });
+    if (staff) $$('td[data-v]', box).forEach(td => {
+      td.onclick = guard(async () => {
+        if (td.querySelector('.fs-chip')) return;
+        const out = new Date(td.dataset.d + 'T08:00');
+        await rentalDialog({ van_id: Number(td.dataset.v), out_at: out.toISOString(), back_at: new Date(+out + 864e5).toISOString() }, load);
+      });
+    });
+  };
+  $('#prev').onclick = () => { state.week = addDays(state.week, -7); load().catch(fail); };
+  $('#next').onclick = () => { state.week = addDays(state.week, 7); load().catch(fail); };
+  $('#thisw').onclick = () => { state.week = mondayOf(todayStr()); load().catch(fail); };
+  const fn = $('#fsnew'); if (fn) fn.onclick = guard(() => rentalDialog({}, load));
+  $('#fstrip').onclick = guard(async () => { const v = await q(sb.from('vans').select('*').order('kind').order('van_number')); if (!v.some(x => x.active)) { toast('Add to the fleet first', 'err'); return; } tripDialog({}, v, load); });
+  await load();
+  let kick = 0;
+  const again = () => { clearTimeout(kick); kick = setTimeout(() => { if (!dlg.open && live(token)) load().catch(() => {}); }, 500); };
+  state.channel = sb.channel('fsched-' + Math.random().toString(36).slice(2))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'van_trips' }, again)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'rentals' }, again)
+    .subscribe();
+}
+
+/* Customer page (L&J): contact, license, rentals, invoices */
+async function viewCustomer(id, token) {
+  const staff = isStaff();
+  const [c, rents, invs] = await Promise.all([
+    q(sb.from('customers').select('*').eq('id', id).maybeSingle()),
+    staff ? q(sb.from('rentals').select('id, status, out_at, back_at, qty, rate, invoice_id, vans(van_number, kind)').eq('customer_id', id).order('out_at', { ascending: false }).limit(200)) : Promise.resolve([]),
+    staff ? q(sb.from('invoices').select('id, invoice_date, due_date, total, paid, balance, status').eq('customer_id', id).order('id', { ascending: false }).limit(200)) : Promise.resolve([]),
+  ]);
+  if (!live(token)) return;
+  if (!c) { main.innerHTML = '<div class="panel"><div class="empty"><b>That customer wasn’t found</b><a href="#customers">Back to customers</a></div></div>'; return; }
+  const addr = [c.address, [c.city, c.state].filter(Boolean).join(', '), c.zip].filter(Boolean).join(' ');
+  const open = invs.filter(i => i.status === 'open');
+  const owed = open.reduce((a, i) => a + Number(i.balance), 0), overdue = open.filter(i => invKey(i) === 'overdue').reduce((a, i) => a + Number(i.balance), 0);
+  main.innerHTML = `${ph(esc(c.name), '', `${staff ? `<button class="primary" id="crent">${icon('calendar')}New rental</button>` : ''}<button id="cedit">Edit</button>`)}
+    ${staff ? `<div class="kv"><div><span>Owes</span><b>${money(owed)}</b></div><div><span>Overdue</span><b class="${overdue > 0 ? 'neg' : ''}">${money(overdue)}</b></div><div><span>Open invoices</span><b>${open.length}</b></div><div><span>Rentals</span><b>${rents.filter(r => r.status !== 'cancelled').length}</b></div></div>` : ''}
+    <div class="cols2">
+      <section class="panel"><div class="hd"><h2>Contact</h2></div><div class="bd"><dl class="facts">
+        ${c.contact_name ? `<dt>Contact</dt><dd>${esc(c.contact_name)}</dd>` : ''}${c.phone ? `<dt>Phone</dt><dd>${esc(c.phone)}</dd>` : ''}${c.email ? `<dt>Email</dt><dd>${esc(c.email)}</dd>` : ''}
+        ${addr ? `<dt>Billing address</dt><dd>${custAddr(c)}</dd>` : ''}<dt>Terms</dt><dd>${esc(c.terms || 'Not set')}</dd><dt>Tax</dt><dd>${c.tax_exempt ? 'Exempt' : 'Taxable'}</dd></dl>
+        ${c.notes ? `<p style="margin:14px 0 0">${esc(c.notes)}</p>` : ''}</div></section>
+      ${staff ? `<section class="panel" id="clic">${skel(2)}</section>` : ''}</div>
+    ${staff ? `<section class="panel"><div class="hd"><h2>Rentals</h2></div>${rents.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Rental</th><th>Unit</th><th>Goes out</th><th>Comes back</th><th class="num">Before tax</th><th>Status</th></tr></thead><tbody>
+      ${rents.map(r => `<tr class="click" data-rent="${r.id}"><td><b>#${r.id}</b></td><td>${esc(unitName(r.vans))}</td><td class="nowrap">${esc(fmtOut(r.out_at))}</td><td class="nowrap">${esc(fmtOut(r.back_at))}</td><td class="num">${money(r2(r.qty * r.rate))}</td><td>${rentBadge(r)}${r.invoice_id ? ' <span class="tag">Invoiced</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="empty">No rentals yet.</p>'}</section>
+    <section class="panel"><div class="hd"><h2>Invoices</h2>${open.length ? `<button class="quiet" id="cstmt">${icon('print')}Print statement</button>` : ''}</div>${invs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th class="num">Total</th><th class="num">Balance</th><th>Status</th></tr></thead><tbody>
+      ${invs.map(i => `<tr class="click" data-inv="${i.id}"><td><b>#${i.id}</b></td><td class="nowrap">${fmtDate(i.invoice_date)}</td><td class="nowrap">${fmtDate(i.due_date)}</td><td class="num">${money(i.total)}</td><td class="num">${i.status === 'void' ? '' : money(i.balance)}</td><td>${invBadge(i)}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="empty">No invoices yet.</p>'}</section>` : ''}`;
+  const reload = () => route();
+  if (staff) { licensePanel($('#clic'), c).catch(fail); $('#crent').onclick = guard(() => rentalDialog({ customers: c, customer_id: c.id }, reload)); }
+  $('#cedit').onclick = () => customerDialog(c, reload);
+  $$('tr[data-rent]').forEach(tr => { tr.onclick = () => { location.hash = 'rental-' + tr.dataset.rent; }; });
+  $$('tr[data-inv]').forEach(tr => { tr.onclick = () => { location.hash = 'invoice-' + tr.dataset.inv; }; });
+  const stm = $('#cstmt'); if (stm) stm.onclick = () => printStatement(c, open);
+}
 
 /* ---------- start ---------- */
 sb.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT' && state.me) showLogin(); });

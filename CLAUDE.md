@@ -58,10 +58,17 @@ dashboard band, US flag red `#B31942` for accents, neutral grays. The navy varia
 "Light top bar" block at the end of the second `<style>` in index.html. The "Look" section further down
 describes Vanderbeek's navy colors, not L&J's.
 
+What L&J uses (trimmed 2026-12-14 at Caleb's request): Schedule (start page, `viewFleetSchedule`: one row per
+unit, one column per day, tap an empty day to book), Rentals, Invoices, Customers (`viewCustomer` rewritten:
+contact, license, rentals, invoices), Fleet and Account. No employees for now, so no time clock, employees,
+work orders, parts orders, inventory, scan, vault, notes, reports, sales, bills or import. Their code is still in
+app.js from Vanderbeek, but `ROUTES` leaves them out so they can't be opened; old links fall back to Schedule.
+Account hides the shop-only settings (labor, payroll, markup chart, backups, check printing).
+Tests: only `tests/smoke11.py` and `tests/smoke13.py` apply; the Vanderbeek smoke3 to smoke10 were removed.
+
 Still to do:
-- The dashboard band has no photo (Vanderbeek's truck photo was taken out 2026-12-13). Tests use `tests/sample.jpg` as their sample photo.
+- Tests use `tests/sample.jpg` as their sample photo.
 - Domain: `landjtransport.com` (`CNAME` file), DNS at Squarespace, served by GitHub Pages from `main`.
-- The shop screens (work orders, parts, vault) are still there from Vanderbeek; trim what L&J doesn't use.
 
 ---
 

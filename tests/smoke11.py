@@ -217,7 +217,7 @@ def login(b, vw, name, touch):
     pg.route(re.compile(r'https://kghpyzmhvmenpoaqzwpr\.supabase\.co/.*'), handle)
     pg.goto('http://127.0.0.1:8781/index.html'); pg.wait_for_selector('#lf2', timeout=8000)
     pg.fill('#lu', 'caleb'); pg.fill('#lp', 'whatever1'); pg.click('#lf2 button')
-    pg.wait_for_selector('.dash-top', timeout=8000); pg.wait_for_timeout(400)
+    pg.wait_for_selector('#fsched', timeout=8000); pg.wait_for_timeout(400)
     return ctx, pg
 # ---- L&J: Vans page ----
 def at(days, h, m=0):
@@ -258,7 +258,7 @@ with sync_playwright() as p:
     ctx.close()
     ctx, pg = login(b, (390, 844), 'phone', True)
     ev(pg, 'vans', 800); pg.screenshot(path=_os.path.join(OUT, 'v-phone-vans.png'), full_page=True)
-    need(pg.query_selector('#tabbar a[data-r=vans]') is not None, 'Vans not in phone tab bar')
+    need(pg.query_selector('#tabbar a[data-r=schedule]') is not None and pg.query_selector('#nav a[data-r=vans]') is not None, 'Schedule or Fleet missing on phone')
     ctx.close()
     ME['role'] = 'tech'
     ctx, pg = login(b, (1180, 820), 'tech', False)
