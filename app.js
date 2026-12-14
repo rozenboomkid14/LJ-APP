@@ -709,7 +709,7 @@ async function viewHome(_, token) {
     office.toOrder && ['waiting', '#orders', `<span>Special-order ${office.toOrder === 1 ? 'part' : 'parts'} to order</span><b>${office.toOrder}</b>`],
     office.billsDue > 0.004 && ['bills', '#bills', `<span>Vendor bills due this week</span><b>${money(office.billsDue)}</b>`],
   ].filter(Boolean) : null;
-  main.innerHTML = `<section class="dash-top"><img src="brand/trucks-band.jpg" alt="L&amp;J Transport vehicles" width="1800" height="839"><div class="in">
+  main.innerHTML = `<section class="dash-top"><div class="in">
       <div class="when"><h1>${esc(fmtDay(t, { weekday: 'long', month: 'long', day: 'numeric' }))}</h1>
       <p>${plural(todays.length, 'job', 'jobs')} on the board${myCount ? `, ${myCount} yours` : ''}.${isStaff() ? ` ${plural(onClock, 'person', 'people')} on the clock.` : ''}</p></div>
       <form id="hscan" class="scanbox"><input id="hcode" placeholder="Scan or type a barcode or part number" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" aria-label="Barcode or part number" data-search><button class="primary">Look up</button><button type="button" id="hcam" class="icon-only" aria-label="Scan with camera">${icon('camera')}</button></form></div></section>

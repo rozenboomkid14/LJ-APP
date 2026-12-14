@@ -51,7 +51,7 @@ sign-in, printouts); `brand/logo-white.*` has white lettering for the navy top b
 vector masters. `icons/` are L&J too. The sign-in screen has no photo, just the logo over the form.
 
 Still to do:
-- `brand/trucks-band.jpg` (dashboard band) is still Vanderbeek's trucks. Replace it when L&J has a photo.
+- The dashboard band has no photo (Vanderbeek's truck photo was taken out 2026-12-13). Tests use `tests/sample.jpg` as their sample photo.
 - Domain: `landjtransport.com` (`CNAME` file), DNS at Squarespace, served by GitHub Pages from `main`.
 - The shop screens (work orders, parts, vault) are still there from Vanderbeek; trim what L&J doesn't use.
 

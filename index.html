@@ -322,7 +322,6 @@ body.busy #progress{opacity:1;animation:prog 1.6s cubic-bezier(.1,.6,.3,1) forwa
 /* Dashboard */
 .dash-top{display:flex;flex-wrap:wrap;background:var(--navy-dk);color:#fff;border-radius:var(--rp);overflow:hidden;margin:0 0 18px}
 .dash-top .in{order:1;flex:1 1 460px;display:flex;flex-direction:column;justify-content:center;gap:20px;padding:28px 28px 30px}
-.dash-top img{order:2;flex:1 1 340px;display:block;width:auto;min-width:0;height:auto;min-height:220px;max-height:300px;object-fit:cover;object-position:55% 60%}
 .dash-top h1{color:#fff;font-size:clamp(34px,4.2vw,56px);line-height:.95}
 .dash-top .when p{margin:10px 0 0;color:#DCE0F2;font-size:17px}
 .dash-top .scanbox{max-width:620px}
@@ -331,7 +330,7 @@ body.busy #progress{opacity:1;animation:prog 1.6s cubic-bezier(.1,.6,.3,1) forwa
 .dash-top .scanbox .primary:hover{background:#A9070C;border-color:#A9070C}
 .dash-top .scanbox .icon-only{background:transparent;border:2px solid #fff;color:#fff}
 .dash-top .scanbox .icon-only:hover{background:rgba(255,255,255,.12)}
-@media (max-width:700px){.dash-top img{order:0;flex-basis:100%;min-height:0;height:130px;max-height:none}.dash-top .in{padding:18px 16px 20px;gap:16px}}
+@media (max-width:700px){.dash-top .in{padding:18px 16px 20px;gap:16px}}
 /* Office to-do reads like a ledger: what it is on the left, the number on the right */
 .todo a{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line2);color:var(--ink);text-decoration:none;font-size:16px}
 .todo a:last-child{border-bottom:0}

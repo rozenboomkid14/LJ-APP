@@ -107,7 +107,7 @@ def handle(route, request):
         if path.startswith('object/backups/') and request.method == 'GET':
             return route.fulfill(status=200, headers={'content-type': 'application/zip', 'access-control-allow-origin': '*'}, body=b'PK\x05\x06' + b'\x00' * 18)
         if path.startswith('object/sign/') and request.method == 'GET':
-            return route.fulfill(status=200, headers={'content-type': 'image/jpeg', 'access-control-allow-origin': '*'}, path=_os.path.join(REPO, 'brand/trucks-band.jpg'))
+            return route.fulfill(status=200, headers={'content-type': 'image/jpeg', 'access-control-allow-origin': '*'}, path=_os.path.join(REPO, 'tests/sample.jpg'))
         if path.startswith('object/sign/'):
             paths = json.loads(pdata or '{}').get('paths', [])
             return route.fulfill(status=200, headers=hdr, body=json.dumps([{'path': p_, 'signedURL': '/object/sign/wo-photos/' + p_ + '?token=x', 'error': None} for p_ in paths]))
@@ -243,13 +243,13 @@ with sync_playwright() as p:
     n0 = len(calls); pg.click('#pundo'); pg.wait_for_timeout(1100); body = last(n0, 'PATCH', 'notes') or ''; need(body.count('"c":') == 2, 'undo not saved')
     pg.fill('#nb', 'Holes 4.5in apart\n3/8 bolts, need 4\nUse the 1/4 plate'); n0 = len(calls); pg.wait_for_timeout(1100); body = last(n0, 'PATCH', 'notes'); need(body and '1/4 plate' in body, 'body not saved')
     pg.screenshot(path=_os.path.join(OUT, 'y-ipad-note.png'), full_page=True)
-    n0 = len(calls); pg.set_input_files('#nfile', _os.path.join(REPO, 'brand/trucks-band.jpg')); pg.wait_for_timeout(1500)
+    n0 = len(calls); pg.set_input_files('#nfile', _os.path.join(REPO, 'tests/sample.jpg')); pg.wait_for_timeout(1500)
     up = [c for c in calls[n0:] if c[1] == 'storage/v1' and c[0] == 'POST' and 'object/notes/' in c[2]]; print('UPLOAD:', [c[2] for c in up]); need(up and up[0][2].startswith('object/notes/' + ME['id'] + '/5/'), 'photo upload path wrong')
     body = last(n0, 'PATCH', 'notes'); need(body and body.count('.jpg') == 2, 'photos list not saved')
     n0 = len(calls); pg.click('#npin'); pg.wait_for_timeout(500); body = last(n0, 'PATCH', 'notes'); need(body == '{"pinned":false}', 'unpin wrong')
     # new note and snap
     ev(pg, 'notes', 700); n0 = len(calls); pg.click('#nnew'); pg.wait_for_timeout(800); need(any(c[0] == 'POST' and c[2] == 'notes' for c in calls[n0:]) and pg.evaluate('location.hash').startswith('#note-'), 'new note failed')
-    ev(pg, 'notes', 700); n0 = len(calls); pg.set_input_files('#nsnap', _os.path.join(REPO, 'brand/trucks-band.jpg')); pg.wait_for_timeout(1800)
+    ev(pg, 'notes', 700); n0 = len(calls); pg.set_input_files('#nsnap', _os.path.join(REPO, 'tests/sample.jpg')); pg.wait_for_timeout(1800)
     need(any(c[0] == 'POST' and c[2] == 'notes' and 'Photo' in (c[3] or '') for c in calls[n0:]) and any('object/notes/' in c[2] for c in calls[n0:]), 'snap a photo failed')
     ev(pg, 'note-6', 800); n0 = len(calls); pg.click('#ndel'); pg.wait_for_selector('dialog [data-ok]'); pg.click('dialog [data-ok]'); pg.wait_for_timeout(600)
     need(any(c[0] == 'DELETE' and c[2] == 'notes' for c in calls[n0:]), 'delete failed')

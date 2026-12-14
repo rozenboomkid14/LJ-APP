@@ -107,7 +107,7 @@ def handle(route, request):
         if path.startswith('object/backups/') and request.method == 'GET':
             return route.fulfill(status=200, headers={'content-type': 'application/zip', 'access-control-allow-origin': '*'}, body=b'PK\x05\x06' + b'\x00' * 18)
         if path.startswith('object/sign/') and request.method == 'GET':
-            return route.fulfill(status=200, headers={'content-type': 'image/jpeg', 'access-control-allow-origin': '*'}, path=_os.path.join(REPO, 'brand/trucks-band.jpg'))
+            return route.fulfill(status=200, headers={'content-type': 'image/jpeg', 'access-control-allow-origin': '*'}, path=_os.path.join(REPO, 'tests/sample.jpg'))
         if path.startswith('object/sign/'):
             paths = json.loads(pdata or '{}').get('paths', [])
             return route.fulfill(status=200, headers=hdr, body=json.dumps([{'path': p_, 'signedURL': '/object/sign/wo-photos/' + p_ + '?token=x', 'error': None} for p_ in paths]))
@@ -301,7 +301,7 @@ with sync_playwright() as p:
             pg.screenshot(path=_os.path.join(OUT, 'n-ipad-reports-hover.png'))
             # photos upload
             ev(pg, 'wo-1001', 900); need(len(pg.query_selector_all('.photos .ph-t img')) == 2, 'photos not shown')
-            n0 = len(calls); pg.set_input_files('#phfile', _os.path.join(REPO, 'brand/trucks-band.jpg')); pg.wait_for_timeout(1500)
+            n0 = len(calls); pg.set_input_files('#phfile', _os.path.join(REPO, 'tests/sample.jpg')); pg.wait_for_timeout(1500)
             up = [c for c in calls[n0:] if c[1] == 'storage/v1' and c[0] == 'POST' and c[2].startswith('object/wo-photos/1001/')]
             need(up, 'photo upload not sent'); need(any(c[0] == 'POST' and c[2] == 'wo_photos' for c in calls[n0:]), 'photo row not saved')
             if up: print('UPLOAD:', up[-1][3][:40])
