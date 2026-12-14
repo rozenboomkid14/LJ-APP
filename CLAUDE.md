@@ -46,9 +46,17 @@ Rentals (built 2026-12-14; admin and office only, techs see none of it):
   Code is the block from `/* Fleet: the units` to `const ROUTES` in app.js.
 - Tests: `tests/smoke11.py` (Fleet), `tests/smoke13.py` (rentals, photos, paperwork, licenses, tech limits).
 
-Brand (2026-12-13): `brand/logo.*` is L&J's block flag logo Caleb picked (full color, for white: side menu,
-sign-in, printouts); `brand/logo-white.*` has white lettering for the navy top bar; the `.svg` files are the
-vector masters. `icons/` are L&J too. The sign-in screen has no photo, just the logo over the form.
+Brand (2026-12-13): `brand/logo.*` is L&J's block flag logo Caleb picked (full color: top bar, side menu,
+sign-in, printouts); `brand/logo-white.*` has white lettering for dark backgrounds (not used in the app now);
+the `.svg` files are the vector masters. `icons/` are L&J too. The sign-in screen has no photo, just the logo
+over the form.
+
+Look for L&J ("Daylight", picked by Caleb 2026-12-13; same layout as Vanderbeek, different colors): white top
+bar with the full-color logo and dark text, red stripe under it, charcoal panel heading bars, buttons and
+dashboard band, US flag red `#B31942` for accents, neutral grays. The navy variables were renamed:
+`--bar` (#1C1F23, darkest charcoal), `--brand` (#2E3238), `--brand-tint`. The white top bar is the
+"Light top bar" block at the end of the second `<style>` in index.html. The "Look" section further down
+describes Vanderbeek's navy colors, not L&J's.
 
 Still to do:
 - The dashboard band has no photo (Vanderbeek's truck photo was taken out 2026-12-13). Tests use `tests/sample.jpg` as their sample photo.
