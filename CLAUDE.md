@@ -42,6 +42,10 @@ Rentals (built 2026-12-14; admin and office only, techs see none of it):
 - Files, all private buckets, staff only: `rental-photos` (`rental_photos`, stage before/after), `paperwork`
   (`invoice_files`, kind agreement/other, shown on the invoice and on its rental), `customer-files`
   (`customer_files` kind license, plus `customer_licenses` number/state/expiry, shown on the customer page).
+- Extra charges (2026-12-14): `rental_charges` (rental_id, description, qty, amount, taxable; amount may be negative
+  for a discount). `create_rental_invoice` adds them as invoice lines of kind `other`, shown as "Extra charges" on the
+  invoice. `private.rental_charges_guard` locks them once the rental has a live invoice (void it to change them).
+  Panel `chargesPanel` on the rental page.
 - Pages: `#rentals` (`viewRentals`), `#rental-ID` (`viewRental`: check out, check in, photos, make invoice).
   Code is the block from `/* Fleet: the units` to `const ROUTES` in app.js.
 - Tests: `tests/smoke11.py` (Fleet), `tests/smoke13.py` (rentals, photos, paperwork, licenses, tech limits).

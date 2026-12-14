@@ -3502,9 +3502,9 @@ async function viewInvoice(id, token) {
           ${inv.po_number ? `<dt>PO number</dt><dd>${esc(inv.po_number)}</dd>` : ''}${inv.unit_label ? `<dt>Unit</dt><dd>${esc(inv.unit_label)}</dd>` : ''}${inv.tax_exempt ? '<dt>Sales tax</dt><dd>Exempt</dd>' : ''}</dl></div></div>
       <div class="scroll"><table class="stack"><thead><tr><th>Part number</th><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th></tr></thead><tbody>
         ${rentL.length ? `<tr class="sec"><td colspan="5">Rental</td></tr>${rentL.map(lineRow).join('')}` : ''}
-        ${partsL.length ? `<tr class="sec"><td colspan="5">Parts</td></tr>${partsL.map(lineRow).join('')}` : ''}
+        ${partsL.length ? `<tr class="sec"><td colspan="5">${rentL.length ? 'Extra charges' : 'Parts'}</td></tr>${partsL.map(lineRow).join('')}` : ''}
         ${laborL.length ? `<tr class="sec"><td colspan="5">Labor</td></tr>${laborL.map(lineRow).join('')}` : ''}</tbody></table></div>
-      <div class="sumbox">${rentL.length ? `<div><span>Rental</span><span>${money(rentTotal)}</span></div>` : ''}${!rentL.length || partsOnly ? `<div><span>Parts</span><span>${money(partsOnly)}</span></div>` : ''}${!rentL.length || Number(inv.labor_total) ? `<div><span>Labor</span><span>${money(inv.labor_total)}</span></div>` : ''}
+      <div class="sumbox">${rentL.length ? `<div><span>Rental</span><span>${money(rentTotal)}</span></div>` : ''}${!rentL.length || partsOnly ? `<div><span>${rentL.length ? 'Extra charges' : 'Parts'}</span><span>${money(partsOnly)}</span></div>` : ''}${!rentL.length || Number(inv.labor_total) ? `<div><span>Labor</span><span>${money(inv.labor_total)}</span></div>` : ''}
         <div><span>${inv.tax_exempt ? 'Sales tax, exempt' : `Sales tax ${qf(inv.tax_rate)}% on ${money(inv.taxable_total)}`}</span><span>${money(inv.tax)}</span></div>
         <div class="t"><span>Total</span><span>${money(inv.total)}</span></div>${Number(inv.paid) ? `<div><span>Paid</span><span>−${money(inv.paid)}</span></div>` : ''}
         ${isVoid ? '' : `<div class="due ${bal <= 0 ? 'zero' : ''}"><span>${bal <= 0 ? 'Paid in full' : 'Balance due'}</span><span>${money(Math.max(0, bal))}</span></div>`}</div></section>
@@ -3519,7 +3519,7 @@ async function viewInvoice(id, token) {
   const again = () => route();
   paperworkPanel($('#ipaper'), inv.id).catch(fail);
   for (const b of ['#ipay', '#ipay2']) { const el = $(b); if (el) el.onclick = () => paymentDialog(inv, again); }
-  $('#iprint').onclick = () => (cs ? printReceipt : printInvoice)(inv, lines, pays);
+  $('#iprint').onclick = () => (cs ? printReceipt : printInvoice)(rental ? { ...inv, rental_id: rental.id } : inv, lines, pays);
   if (state.payNow === inv.id) { state.payNow = null; if (canPay) paymentDialog(inv, again); }
   const iv = $('#ivoid');
   if (iv) iv.onclick = () => {
@@ -3622,7 +3622,7 @@ const QB_CSS = `@page{size:letter;margin:0.45in}
 function printInvoice(inv, lines, pays) {
   const c = inv.customers, s = state.settings;
   const partsL = lines.filter(l => l.kind !== 'labor'), laborL = lines.filter(l => l.kind === 'labor');
-  const row = l => `<tr><td>${esc(l.kind === 'labor' ? 'Labor' : l.kind === 'rental' ? 'Rental' : l.part_number || 'Part')}</td><td>${esc(l.description)}${!l.taxable && !inv.tax_exempt && l.kind !== 'labor' ? ' (non-taxable)' : ''}</td><td class="r">${l.kind === 'labor' ? h2(l.qty) : qf(l.qty)}</td><td class="r">${Number(l.unit_price).toFixed(2)}</td><td class="r">${Number(l.line_total).toFixed(2)}</td></tr>`;
+  const row = l => `<tr><td>${esc(l.kind === 'labor' ? 'Labor' : l.kind === 'rental' ? 'Rental' : l.kind === 'other' ? 'Charge' : l.part_number || 'Part')}</td><td>${esc(l.description)}${!l.taxable && !inv.tax_exempt && l.kind !== 'labor' ? ' (non-taxable)' : ''}</td><td class="r">${l.kind === 'labor' ? h2(l.qty) : qf(l.qty)}</td><td class="r">${Number(l.unit_price).toFixed(2)}</td><td class="r">${Number(l.line_total).toFixed(2)}</td></tr>`;
   const body = [...partsL.map(row), ...laborL.map(row)];
   const filler = Math.max(0, 14 - body.length);
   const subtotal = Number(inv.parts_total) + Number(inv.labor_total);
@@ -3634,8 +3634,8 @@ function printInvoice(inv, lines, pays) {
       <div class="ttl"><h1>Invoice</h1><table><tr><th>Date</th><th>Invoice #</th></tr><tr><td class="c">${esc(fmtDate(inv.invoice_date))}</td><td class="c">${inv.id}</td></tr></table>${inv.status === 'void' ? '<span class="void">VOID</span>' : ''}</div></div>
     <div class="boxes"><table><tr><th style="text-align:left">Bill To</th></tr><tr><td><b>${esc(c.name)}</b>${c.contact_name ? `<br>Attn: ${esc(c.contact_name)}` : ''}${custAddr(c) ? `<br>${custAddr(c)}` : ''}${c.phone ? `<br>${esc(c.phone)}` : ''}</td></tr></table>
       <table><tr><th style="text-align:left">Unit</th></tr><tr><td>${esc(inv.unit_label || '')}</td></tr></table></div>
-    <table class="fields"><tr><th>P.O. No.</th><th>Terms</th><th>Due Date</th><th>Work Order</th></tr>
-      <tr><td class="c">${esc(inv.po_number || '')}</td><td class="c">${esc(inv.terms || 'Due on receipt')}</td><td class="c">${esc(due)}</td><td class="c">${inv.work_order_id || ''}</td></tr></table>
+    <table class="fields"><tr><th>P.O. No.</th><th>Terms</th><th>Due Date</th><th>${inv.rental_id ? 'Rental' : 'Work Order'}</th></tr>
+      <tr><td class="c">${esc(inv.po_number || '')}</td><td class="c">${esc(inv.terms || 'Due on receipt')}</td><td class="c">${esc(due)}</td><td class="c">${inv.rental_id || inv.work_order_id || ''}</td></tr></table>
     <table class="items"><colgroup><col style="width:1.35in"><col><col style="width:0.6in"><col style="width:0.85in"><col style="width:0.95in"></colgroup>
       <thead><tr><th>Item</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
       <tbody>${body.join('')}${filler ? `<tr><td style="height:${(filler * 0.22).toFixed(2)}in"></td><td></td><td></td><td></td><td></td></tr>` : ''}<tr class="last"><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>
@@ -5704,9 +5704,11 @@ async function viewRental(id, token) {
       <section class="panel"><div class="hd"><h2>Customer</h2><a class="btn quiet" href="#customer-${c.id}">Open</a></div><div class="bd"><dl class="facts">
         <dt>Name</dt><dd>${esc(c.name)}</dd>${c.phone ? `<dt>Phone</dt><dd>${esc(c.phone)}</dd>` : ''}
         <dt>License</dt><dd>${ls === 'missing' ? '<span class="neg">Not on file</span>' : `${esc(lic.license_state || '')} ${esc(lic.license_number)}${lic.expires ? `, expires ${esc(fmtDate(lic.expires))}` : ''}${ls === 'expired' ? ' <span class="tag urgent">Expired</span>' : ''}`}${licFiles.length ? `<br><span class="muted">${licFiles.length} photo${licFiles.length === 1 ? '' : 's'} on file</span>` : ''}</dd></dl></div></section></div>
+    <section class="panel" id="rchg">${skel(2)}</section>
     <div class="cols2"><section class="panel" id="rphb">${skel(2)}</section><section class="panel" id="rpha">${skel(2)}</section></div>
     <section class="panel" id="rpaper">${skel(2)}</section>`;
   const again = () => route();
+  chargesPanel($('#rchg'), r, inv).catch(fail);
   rentalPhotos($('#rphb'), r, 'before').catch(fail);
   rentalPhotos($('#rpha'), r, 'after').catch(fail);
   if (inv) paperworkPanel($('#rpaper'), inv.id).catch(fail);
@@ -5785,6 +5787,56 @@ async function rentalPhotos(box, r, stage) {
   }
   $$('[data-p]', box).forEach(b => {
     b.onclick = () => { const p = rows[+b.dataset.p]; lightbox(title.replace(' photos', ' photo'), urls[p.path], `Taken by ${personName(p.taken_by) || 'someone'}, ${fmtWhen(p.created_at)}`, async () => { await q(sb.from('rental_photos').delete().eq('id', p.id)); await sb.storage.from('rental-photos').remove([p.path]); again(); }); };
+  });
+}
+
+/* Extra charges on a rental (fuel, damage, cleaning...). They go on the invoice when it's made. */
+const CHARGE_PICKS = [['Fuel', true], ['Damage', false], ['Cleaning', true], ['Late return', true], ['Extra miles', true], ['Other', true]];
+async function chargesPanel(box, r, inv) {
+  const rows = await q(sb.from('rental_charges').select('*').eq('rental_id', r.id).order('id'));
+  const locked = !!inv || r.status === 'cancelled';
+  const extra = r2(rows.reduce((a, x) => a + Number(x.qty) * Number(x.amount), 0)), base = r2(r.qty * r.rate);
+  box.innerHTML = `<div class="hd"><h2>Extra charges${rows.length ? ` <span class="muted" style="font-weight:500">${rows.length}</span>` : ''}</h2>${locked ? '' : `<button class="quiet" id="chadd">${icon('plus')}Add charge</button>`}</div>
+    ${rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Charge</th><th class="num">Qty</th><th class="num">Each</th><th class="num">Amount</th><th></th></tr></thead><tbody>
+      ${rows.map((x, i) => `<tr><td>${esc(x.description)}${x.taxable ? '' : ' <span class="tag">No tax</span>'}</td><td class="num">${qf(x.qty)}</td><td class="num">${money(x.amount)}</td><td class="num">${money(r2(x.qty * x.amount))}</td>
+        <td class="num">${locked ? '' : `<button class="quiet icon-only" data-ched="${i}" aria-label="Change ${esc(x.description)}">${icon('pen')}</button><button class="quiet danger icon-only" data-chdel="${i}" aria-label="Remove ${esc(x.description)}">${icon('trash')}</button>`}</td></tr>`).join('')}</tbody></table></div>
+      <div class="totals"><span class="muted">Rental ${money(base)} + extras ${money(extra)}</span><span>Before tax <b>${money(r2(base + extra))}</b></span></div>`
+      : `<p class="empty" style="padding:16px">${locked ? 'No extra charges.' : 'Fuel, damage, cleaning, late return or anything else to bill with this rental. They go on the invoice when you make it.'}</p>`}
+    ${inv && r.status !== 'cancelled' ? `<p class="muted small" style="margin:0;padding:0 16px 14px">Charges are on invoice #${inv.id}. To change them, void that invoice, fix the charges and make the invoice again.</p>` : ''}`;
+  const again = () => chargesPanel(box, r, inv).catch(fail);
+  const dlgFor = x => {
+    const isNew = !x.id;
+    openDialog(isNew ? 'Add a charge' : 'Change charge', `<form id="chf">
+      ${isNew ? `<div class="row" style="margin-bottom:12px">${CHARGE_PICKS.map(([k], i) => `<button type="button" class="quiet" data-pick="${i}">${k}</button>`).join('')}</div>` : ''}
+      <div class="field"><label for="ch1">What it’s for</label><input id="ch1" name="description" required value="${esc(x.description || '')}" placeholder="Fuel, 12 gallons" autocomplete="off"></div>
+      <div class="grid2"><div class="field"><label for="ch2">Qty</label><input id="ch2" name="qty" inputmode="decimal" required value="${x.qty ?? 1}"></div>
+        <div class="field"><label for="ch3">Each</label><input id="ch3" name="amount" inputmode="decimal" required value="${x.amount ?? ''}" placeholder="0.00"></div></div>
+      <label class="check"><input type="checkbox" name="taxable" ${x.taxable === false ? '' : 'checked'}>Charge sales tax on this</label>
+      <p class="muted small">Use a minus amount for a discount.</p>
+      <button class="primary">${isNew ? 'Add charge' : 'Save'}</button></form>`);
+    const f = $('#chf', dlg);
+    $$('[data-pick]', f).forEach(b => { b.onclick = () => { const [k, tax] = CHARGE_PICKS[+b.dataset.pick]; f.description.value = k === 'Other' ? '' : k + (k === 'Fuel' ? ', ' : k === 'Damage' ? ': ' : ''); f.taxable.checked = tax; f.description.focus(); }; });
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const v = fd(f), qn = num(v.qty), am = num(v.amount);
+      if (!blank(v.description)) return;
+      if (!(qn > 0)) { toast('Qty should be more than 0', 'err'); return; }
+      if (am === null || am === 0) { toast('Enter the amount', 'err'); return; }
+      const row = { description: v.description.trim(), qty: qn, amount: r2(am), taxable: f.taxable.checked };
+      await busy(e.submitter, async () => {
+        if (isNew) await q(sb.from('rental_charges').insert({ ...row, rental_id: r.id })); else await q(sb.from('rental_charges').update(row).eq('id', x.id));
+        closeDialog(); ok(isNew ? 'Charge added' : 'Saved'); again();
+      });
+    };
+  };
+  const add = $('#chadd', box); if (add) add.onclick = () => dlgFor({});
+  $$('[data-ched]', box).forEach(b => { b.onclick = () => dlgFor(rows[+b.dataset.ched]); });
+  $$('[data-chdel]', box).forEach(b => {
+    b.onclick = guard(async () => {
+      const x = rows[+b.dataset.chdel];
+      if (!await confirmBox('Remove charge', `Remove “${x.description}”?`, 'Remove', true)) return;
+      await q(sb.from('rental_charges').delete().eq('id', x.id)); ok('Removed'); again();
+    });
   });
 }
 

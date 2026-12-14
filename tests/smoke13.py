@@ -249,6 +249,9 @@ TABLES['invoice_files'] = [{'id': 1, 'invoice_id': 5009, 'kind': 'agreement', 'p
 INVS.append(inv(5009, C2, None, 'open', dago(7), dago(7), 130, 0, {'unit_label': 'Trailer 3, 16 ft car hauler', 'parts_total': 130, 'labor_total': 0, 'taxable_total': 0}))
 LINES.append({'id': 9, 'invoice_id': 5009, 'kind': 'rental', 'part_number': None, 'description': 'Trailer 3 rental, 2 days', 'qty': 2, 'unit_price': 65, 'unit_cost': None, 'taxable': True, 'item_id': None, 'employee_id': None, 'line_total': 130, 'sort': 1})
 RPC_EXTRA['create_rental_invoice'] = 5009
+TABLES['rental_charges'] = [{'id': 1, 'rental_id': 1002, 'description': 'Cleaning', 'qty': 1, 'amount': 45, 'taxable': True, 'created_by': ME['id'], 'created_at': at(-1, 9)},
+                            {'id': 2, 'rental_id': 1003, 'description': 'Damage: cracked tail light', 'qty': 1, 'amount': 85, 'taxable': False, 'created_by': ME['id'], 'created_at': at(-7, 9)}]
+LINES.append({'id': 10, 'invoice_id': 5009, 'kind': 'other', 'part_number': None, 'description': 'Damage: cracked tail light', 'qty': 1, 'unit_price': 85, 'unit_cost': None, 'taxable': False, 'item_id': None, 'employee_id': None, 'line_total': 85, 'sort': 2})
 JPG = open(_os.path.join(REPO, 'tests/sample.jpg'), 'rb').read()
 PDF = b'%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'
 def files(pg, sel, name, data, mime):
@@ -345,6 +348,24 @@ with sync_playwright() as p:
     files(pg, '#pf-after', 'rear.jpg', JPG, 'image/jpeg'); pg.wait_for_timeout(1500)
     ins = json.loads(last(n0, 'POST', 'rental_photos') or '{}'); need(ins.get('stage') == 'after', 'after photo not saved as after')
     pg.screenshot(path=_os.path.join(OUT, 'r-ipad-rental-out.png'), full_page=True)
+    # extra charges
+    t = pg.inner_text('#rchg'); print('CHARGES:', t.replace('\n', ' | ')[:300])
+    need('Cleaning' in t and '$45.00' in t and '$492.00' in t, 'charges or total wrong on rental')
+    n0 = len(calls)
+    pg.click('#chadd'); pg.wait_for_selector('#chf')
+    pg.click('#chf [data-pick="0"]'); need(pg.input_value('#ch1') == 'Fuel, ', 'Fuel pick did not fill in')
+    pg.fill('#ch1', 'Fuel, 12 gallons'); pg.fill('#ch2', '12'); pg.fill('#ch3', '0'); pg.click('#chf button.primary'); pg.wait_for_timeout(300)
+    need(last(n0, 'POST', 'rental_charges') is None, 'saved a charge with no amount')
+    pg.fill('#ch3', '4.259'); pg.click('#chf button.primary'); pg.wait_for_timeout(500)
+    body = json.loads(last(n0, 'POST', 'rental_charges') or '{}'); print('CHARGE POST:', body)
+    need(body.get('rental_id') == 1002 and body.get('qty') == 12 and body.get('amount') == 4.26 and body.get('taxable') is True, 'charge not saved right')
+    n0 = len(calls)
+    pg.click('#chadd'); pg.wait_for_selector('#chf'); pg.click('#chf [data-pick="1"]')
+    need(not pg.is_checked('#chf input[name=taxable]'), 'damage should default to no tax')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    pg.click('[data-chdel="0"]'); pg.wait_for_selector('[data-ok]'); pg.click('[data-ok]'); pg.wait_for_timeout(500)
+    need(any(c[0] == 'DELETE' and c[2] == 'rental_charges' for c in calls[n0:]), 'charge not removed')
+    pg.screenshot(path=_os.path.join(OUT, 'r-ipad-charges.png'), full_page=True)
     # make invoice
     n0 = len(calls)
     pg.click('#rinv'); pg.wait_for_timeout(900)
@@ -353,7 +374,8 @@ with sync_playwright() as p:
     # invoice page: rental lines and paperwork
     t = ev(pg, 'invoice-5009', 900); print('INVOICE:', t.replace('\n', ' | ')[:500])
     need('Rental' in t and 'Trailer 3 rental' in t, 'rental line missing on invoice')
-    need('Parts' not in pg.inner_text('.sumbox') and 'Labor' not in pg.inner_text('.sumbox'), 'empty Parts/Labor shown on a rental invoice')
+    need('Parts' not in pg.inner_text('.sumbox') and 'Labor' not in pg.inner_text('.sumbox'), 'Parts/Labor shown on a rental invoice')
+    need('Extra charges' in t and 'cracked tail light' in t, 'extra charges missing on invoice')
     need('agreement-signed.pdf' in t, 'paperwork not listed on invoice')
     n0 = len(calls)
     pg.click('#pwag'); files(pg, '#pwfile', 'agreement page 2.pdf', PDF, 'application/pdf'); pg.wait_for_timeout(1200)
@@ -371,6 +393,7 @@ with sync_playwright() as p:
     # returned rental with an invoice shows paperwork
     t = ev(pg, 'rental-1003', 900)
     need('Invoice #5009' in t and 'agreement-signed.pdf' in t, 'returned rental missing invoice or paperwork')
+    need(pg.query_selector('#chadd') is None and pg.query_selector('[data-chdel]') is None and 'void that invoice' in t, 'charges not locked on an invoiced rental')
     # customer page: license panel and New rental
     t = ev(pg, 'customer-1', 900)
     need('Work order' not in t and 'Units' not in t and 'Special order' not in t, 'shop panels left on customer page')
