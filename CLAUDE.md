@@ -48,7 +48,7 @@ Rentals (built 2026-12-14; admin and office only, techs see none of it):
 
 Still to do:
 - `brand/` still holds Vanderbeek's logo and truck photos. Replace them.
-- No `CNAME` and no GitHub Pages yet; L&J's domain isn't picked.
+- Domain: `landjtransport.com` (`CNAME` file), DNS at Squarespace, served by GitHub Pages from `main`.
 - The shop screens (work orders, parts, vault) are still there from Vanderbeek; trim what L&J doesn't use.
 
 ---
