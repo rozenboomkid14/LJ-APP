@@ -135,3 +135,13 @@ If you're picking this up in a new chat with Claude, start with `CLAUDE.md`: whe
 - `supabase/functions/employees`: the employee login function
 - `supabase/functions/backup`: the weekly backup function
 - Hosting: GitHub Pages from the `main` branch
+
+## Rentals (L&J)
+
+- **Fleet**: vans, trailers and trucks with a day rate and a week rate. Vans show on Vanderbeek's schedule (number, out, back only).
+- **Rentals**: book a unit for a customer, charge by the day or week (rate fills in from the unit, days or weeks count themselves), take a deposit.
+- **Check out / check in**: miles, deposit, and a warning when no driver's license is on file. Check in can recount the days from when it actually came back.
+- **Before and after photos** on each rental.
+- **Paperwork**: rental agreements and other files are kept under the invoice (PDF or photos).
+- **Driver's license** on the customer page: number, state, expiry, and photos or a PDF.
+- Only admin and office see rentals, rates, licenses and paperwork.

@@ -595,7 +595,7 @@ async function loadLookups() {
   if (settings) state.settings = settings;
 }
 const NAV = () => [
-  ['home', 'Dashboard', 'dashboard'], ['vans', 'Vans', 'truck'], ['schedule', 'Schedule', 'schedule'], ['workorders', 'Work orders', 'workorders'], ['needs', 'Needs done', 'needs'], ['notes', 'My notes', 'note'], ['vault', 'Vault', 'brain'],
+  ['home', 'Dashboard', 'dashboard'], ...(isStaff() ? [['rentals', 'Rentals', 'calendar']] : []), ['vans', 'Fleet', 'truck'], ['schedule', 'Schedule', 'schedule'], ['workorders', 'Work orders', 'workorders'], ['needs', 'Needs done', 'needs'], ['notes', 'My notes', 'note'], ['vault', 'Vault', 'brain'],
   ...(isStaff() ? [['invoices', 'Invoices', 'invoices'], ['bills', 'Bills', 'bills'], ['orders', 'Parts orders', 'orders'], ['receiving', 'Receiving', 'receive']] : []),
   ['time', 'Time clock', 'clock'], ['inventory', 'Inventory', 'inventory'], ['scan', 'Scan', 'scan'], ...(isStaff() ? [['customers', 'Customers', 'customers']] : []),
   null,
@@ -605,9 +605,9 @@ const NAV = () => [
   ['account', 'Account', 'account'],
 ];
 const HNAV = () => isStaff()
-  ? [['home', 'Dashboard', 1], ['vans', 'Vans', 1], ['schedule', 'Schedule', 1], ['workorders', 'Work orders', 1], ['invoices', 'Invoices', 1], ['inventory', 'Inventory', 1],
+  ? [['home', 'Dashboard', 1], ['rentals', 'Rentals', 1], ['vans', 'Fleet', 1], ['schedule', 'Schedule', 1], ['workorders', 'Work orders', 1], ['invoices', 'Invoices', 1], ['inventory', 'Inventory', 1],
      ['needs', 'Needs done', 2], ['vault', 'Vault', 2], ['orders', 'Parts orders', 2], ['customers', 'Customers', 2], ['receiving', 'Receiving', 3], ['bills', 'Bills', 3], ['reports', 'Reports', 3]]
-  : [['home', 'Dashboard', 1], ['vans', 'Vans', 1], ['schedule', 'Schedule', 1], ['workorders', 'Work orders', 1], ['vault', 'Vault', 1], ['needs', 'Needs done', 1], ['time', 'Time clock', 1],
+  : [['home', 'Dashboard', 1], ['vans', 'Fleet', 1], ['schedule', 'Schedule', 1], ['workorders', 'Work orders', 1], ['vault', 'Vault', 1], ['needs', 'Needs done', 1], ['time', 'Time clock', 1],
      ['inventory', 'Inventory', 2], ['scan', 'Scan', 2], ['notes', 'My notes', 3]];
 function renderShell() {
   app.classList.remove('out', 'drawer');
@@ -619,7 +619,7 @@ function renderShell() {
   $('#me').innerHTML = `<b>${esc(state.me.full_name)}</b><span>${esc(ROLE[state.me.role])}</span>`;
   $('#who2').textContent = state.me.full_name;
   renderChip();
-  $('#tabbar').innerHTML = [['home', 'Dashboard', 'dashboard'], ['vans', 'Vans', 'truck'], ['schedule', 'Schedule', 'schedule'], ['workorders', 'Jobs', 'workorders']]
+  $('#tabbar').innerHTML = [['home', 'Dashboard', 'dashboard'], ...(isStaff() ? [['rentals', 'Rentals', 'calendar']] : []), ['vans', 'Fleet', 'truck'], ['schedule', 'Schedule', 'schedule'], ...(isStaff() ? [] : [['workorders', 'Jobs', 'workorders']])]
     .map(n => `<a href="#${n[0]}" data-r="${n[0]}">${icon(n[2])}${n[1]}</a>`).join('') + `<button id="more">${icon('menu')}More</button>`;
   $('#more').onclick = () => app.classList.toggle('drawer');
   $('#scrim').onclick = () => { app.classList.remove('drawer'); $('#hmore')?.setAttribute('aria-expanded', 'false'); };
@@ -627,8 +627,8 @@ function renderShell() {
 
 /* ---------- router ---------- */
 let routeToken = 0;
-const navGroup = n => ({ item: 'inventory', 'new-item': 'inventory', wo: 'workorders', 'new-wo': 'workorders', 'new-est': 'workorders', jobs: 'workorders', job: 'workorders', customer: 'customers', invoice: 'invoices', po: 'orders', receive: 'receiving', note: 'notes', vitem: 'vault', vedit: 'vault', vnew: 'vault', vcheck: 'vault' }[n] || n);
-const STAFF_ONLY = ['import', 'new-item', 'invoices', 'invoice', 'bills', 'orders', 'po', 'reports', 'jobs', 'job', 'customers', 'customer', 'receiving', 'receive', 'sales'];
+const navGroup = n => ({ rental: 'rentals', item: 'inventory', 'new-item': 'inventory', wo: 'workorders', 'new-wo': 'workorders', 'new-est': 'workorders', jobs: 'workorders', job: 'workorders', customer: 'customers', invoice: 'invoices', po: 'orders', receive: 'receiving', note: 'notes', vitem: 'vault', vedit: 'vault', vnew: 'vault', vcheck: 'vault' }[n] || n);
+const STAFF_ONLY = ['rentals', 'rental', 'import', 'new-item', 'invoices', 'invoice', 'bills', 'orders', 'po', 'reports', 'jobs', 'job', 'customers', 'customer', 'receiving', 'receive', 'sales'];
 const live = t => t === routeToken;
 function dropChannel() { if (state.channel) { sb.removeChannel(state.channel); state.channel = null; } }
 async function route() {
@@ -2531,7 +2531,7 @@ async function viewCustomer(id, token) {
   const addr = [c.address, [c.city, c.state].filter(Boolean).join(', '), c.zip].filter(Boolean).join(' ');
   const open = invs.filter(i => i.status === 'open');
   const owed = open.reduce((a, i) => a + Number(i.balance), 0), overdue = open.filter(i => invKey(i) === 'overdue').reduce((a, i) => a + Number(i.balance), 0);
-  main.innerHTML = `${ph(esc(c.name), '', `<button id="cedit">Edit</button>${staff ? `<button id="cso">${icon('orders')}Special order</button>` : ''}<a class="btn" href="#new-est-${c.id}">${icon('estimate')}Estimate</a><a class="btn primary" href="#new-wo-${c.id}">${icon('plus')}New work order</a>`)}
+  main.innerHTML = `${ph(esc(c.name), '', `${staff ? `<button class="primary" id="crent">${icon('calendar')}New rental</button>` : ''}<button id="cedit">Edit</button>${staff ? `<button id="cso">${icon('orders')}Special order</button>` : ''}<a class="btn" href="#new-est-${c.id}">${icon('estimate')}Estimate</a><a class="btn" href="#new-wo-${c.id}">${icon('plus')}New work order</a>`)}
     ${staff ? `<div class="kv"><div><span>Owes</span><b>${money(owed)}</b></div><div><span>Overdue</span><b class="${overdue > 0 ? 'neg' : ''}">${money(overdue)}</b></div><div><span>Open invoices</span><b>${open.length}</b></div><div><span>Terms</span><b>${esc(c.terms || 'Not set')}</b></div></div>` : ''}
     <div class="cols2">
       <section class="panel"><div class="hd"><h2>Contact</h2></div><div class="bd"><dl class="facts">
@@ -2541,6 +2541,7 @@ async function viewCustomer(id, token) {
       <section class="panel"><div class="hd"><h2>Units</h2><button class="quiet" id="unew">${icon('plus')}New unit</button></div>
         ${units.length ? `<table class="stack"><thead><tr><th>Unit</th><th>Vehicle</th><th>VIN</th><th></th></tr></thead><tbody>
           ${units.map((u, i) => `<tr><td><b>${esc(u.unit_number || '')}</b>${u.active ? '' : ' <span class="tag">Inactive</span>'}</td><td>${esc([u.year, u.make, u.model].filter(Boolean).join(' '))}</td><td>${esc(u.vin || '')}</td><td class="num"><button class="quiet" data-u="${i}">Edit</button></td></tr>`).join('')}</tbody></table>` : '<p class="empty">No units yet.</p>'}</section></div>
+    ${staff ? `<section class="panel" id="clic">${skel(2)}</section>` : ''}
     ${staff ? `<section class="panel"><div class="hd"><h2>Invoices</h2>${open.length ? `<button class="quiet" id="cstmt">${icon('print')}Print statement</button>` : ''}</div>${invs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th>Work order</th><th class="num">Total</th><th class="num">Balance</th><th>Status</th></tr></thead><tbody>
       ${invs.map(i => `<tr class="click" data-inv="${i.id}"><td><b>#${i.id}</b></td><td class="nowrap">${fmtDate(i.invoice_date)}</td><td class="nowrap">${fmtDate(i.due_date)}</td><td>${i.work_order_id ? '#' + i.work_order_id : ''}</td><td class="num">${money(i.total)}</td><td class="num">${i.status === 'void' ? '' : money(i.balance)}</td><td>${invBadge(i)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No invoices yet.</p>'}</section>` : ''}
     ${sos.length ? `<section class="panel"><div class="hd"><h2>Special orders</h2><a class="btn quiet" href="#orders">${icon('orders')}Parts orders</a></div><div class="scroll"><table class="stack"><thead><tr><th>Part</th><th class="num">Qty</th><th>Vendor</th><th>Status</th><th>Expected</th></tr></thead><tbody>
@@ -2548,6 +2549,7 @@ async function viewCustomer(id, token) {
     <section class="panel"><div class="hd"><h2>Work order history</h2></div>${wos.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Number</th><th>Opened</th><th>Unit</th><th>Complaint</th><th>Status</th><th class="num">Total</th></tr></thead><tbody>
       ${wos.map(w => `<tr class="click" data-wo="${w.id}"><td><b>#${w.id}</b></td><td class="nowrap">${fmtDate((w.created_at || '').slice(0, 10))}</td><td>${esc(unitLabel(w.units))}</td><td>${esc((w.complaint || '').slice(0, 80))}</td><td>${woBadge(w)}</td><td class="num">${money(woTotal(w))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No work orders yet.</p>'}</section>`;
   const reload = () => route();
+  if (staff) { licensePanel($('#clic'), c).catch(fail); $('#crent').onclick = guard(() => rentalDialog({ customers: c, customer_id: c.id }, reload)); }
   $('#cedit').onclick = () => customerDialog(c, reload);
   $('#unew').onclick = guard(async () => { if (await unitDialog(c.id, null)) reload(); });
   $$('[data-u]').forEach(b => { b.onclick = guard(async () => { if (await unitDialog(c.id, units[+b.dataset.u])) reload(); }); });
@@ -3494,30 +3496,34 @@ async function agingPane(pane, token) {
 }
 
 async function viewInvoice(id, token) {
-  const [inv, lines, pays] = await Promise.all([
+  const [inv, lines, pays, rentalRows] = await Promise.all([
     q(sb.from('invoices').select('*, customers(*), work_orders(counter_sale)').eq('id', id).maybeSingle()),
     q(sb.from('invoice_lines').select('*').eq('invoice_id', id).order('sort')),
     q(sb.from('payments').select('*').eq('invoice_id', id).order('paid_on').order('id')),
+    q(sb.from('rentals').select('id').eq('invoice_id', id)),
   ]);
   if (!live(token)) return;
+  const rental = rentalRows[0] || null;
   if (!inv) { main.innerHTML = '<div class="panel"><div class="empty"><b>That invoice wasn’t found</b><a href="#invoices">Back to invoices</a></div></div>'; return; }
   const cs = !!inv.work_orders?.counter_sale;
   const c = inv.customers, k = invKey(inv), isVoid = inv.status === 'void';
   const bal = Number(inv.balance), canPay = !isVoid && bal > 0;
-  const partsL = lines.filter(l => l.kind !== 'labor'), laborL = lines.filter(l => l.kind === 'labor');
+  const partsL = lines.filter(l => l.kind !== 'labor' && l.kind !== 'rental'), laborL = lines.filter(l => l.kind === 'labor'), rentL = lines.filter(l => l.kind === 'rental');
+  const rentTotal = r2(rentL.reduce((a, l) => a + Number(l.line_total), 0)), partsOnly = r2(Number(inv.parts_total) - rentTotal);
   const lineRow = l => `<tr><td>${l.kind === 'labor' ? esc(personName(l.employee_id)) : `<b>${esc(l.part_number || '')}</b>`}</td><td>${esc(l.description)}${l.taxable || inv.tax_exempt ? '' : ' <span class="tag">No tax</span>'}</td><td class="num">${l.kind === 'labor' ? h2(l.qty) + ' h' : qf(l.qty)}</td><td class="num">${money(l.unit_price)}</td><td class="num">${money(l.line_total)}</td></tr>`;
   const dueText = isVoid ? '' : bal <= 0 ? 'Paid in full' : `${money(bal)} due ${inv.due_date && inv.due_date !== inv.invoice_date ? fmtDate(inv.due_date) : 'on receipt'}`;
-  main.innerHTML = `${ph(`${cs ? 'Sales receipt' : 'Invoice'} #${inv.id}`, `<span class="headline-status">${invBadge(inv)}<span class="${k === 'overdue' ? 'neg' : ''}">${esc(dueText)}</span></span><a href="#customer-${c.id}">${esc(c.name)}</a>${inv.work_order_id ? `, from <a href="#wo-${inv.work_order_id}">${cs ? 'counter sale' : 'work order'} #${inv.work_order_id}</a>` : ''}`,
+  main.innerHTML = `${ph(`${cs ? 'Sales receipt' : 'Invoice'} #${inv.id}`, `<span class="headline-status">${invBadge(inv)}<span class="${k === 'overdue' ? 'neg' : ''}">${esc(dueText)}</span></span><a href="#customer-${c.id}">${esc(c.name)}</a>${inv.work_order_id ? `, from <a href="#wo-${inv.work_order_id}">${cs ? 'counter sale' : 'work order'} #${inv.work_order_id}</a>` : ''}${rental ? `, for <a href="#rental-${rental.id}">rental #${rental.id}</a>` : ''}`,
     `${canPay ? `<button class="primary" id="ipay">${icon('money')}Record payment</button>` : ''}<button id="iprint">${icon('print')}Print</button>${!isVoid && Number(inv.paid) === 0 ? `<button class="quiet danger" id="ivoid">${icon('ban')}Void</button>` : ''}`)}
-    ${isVoid ? `<div class="notice bad">${icon('ban')}<span>Voided ${esc(fmtDate((inv.voided_at || '').slice(0, 10)))}${inv.void_reason ? `: ${esc(inv.void_reason)}` : ''}. The work order is open again for changes.</span></div>` : ''}
+    ${isVoid ? `<div class="notice bad">${icon('ban')}<span>Voided ${esc(fmtDate((inv.voided_at || '').slice(0, 10)))}${inv.void_reason ? `: ${esc(inv.void_reason)}` : ''}. ${inv.work_order_id ? ' The work order is open again for changes.' : rental ? ' The rental can be invoiced again.' : ''}</span></div>` : ''}
     <section class="panel"><div class="doc"><div class="doc-top">
         <div><h3>${cs ? 'Sold to' : 'Bill to'}</h3><p><b>${esc(c.name)}</b>${custAddr(c) ? `<br>${custAddr(c)}` : ''}${c.phone ? `<br>${esc(c.phone)}` : ''}${c.email ? `<br>${esc(c.email)}` : ''}</p></div>
         <dl class="facts"><dt>${cs ? 'Date' : 'Invoice date'}</dt><dd>${esc(fmtDate(inv.invoice_date))}</dd>${cs ? '' : `<dt>Terms</dt><dd>${esc(inv.terms || 'Due on receipt')}</dd>`}
           ${inv.po_number ? `<dt>PO number</dt><dd>${esc(inv.po_number)}</dd>` : ''}${inv.unit_label ? `<dt>Unit</dt><dd>${esc(inv.unit_label)}</dd>` : ''}${inv.tax_exempt ? '<dt>Sales tax</dt><dd>Exempt</dd>' : ''}</dl></div></div>
       <div class="scroll"><table class="stack"><thead><tr><th>Part number</th><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th></tr></thead><tbody>
+        ${rentL.length ? `<tr class="sec"><td colspan="5">Rental</td></tr>${rentL.map(lineRow).join('')}` : ''}
         ${partsL.length ? `<tr class="sec"><td colspan="5">Parts</td></tr>${partsL.map(lineRow).join('')}` : ''}
         ${laborL.length ? `<tr class="sec"><td colspan="5">Labor</td></tr>${laborL.map(lineRow).join('')}` : ''}</tbody></table></div>
-      <div class="sumbox"><div><span>Parts</span><span>${money(inv.parts_total)}</span></div><div><span>Labor</span><span>${money(inv.labor_total)}</span></div>
+      <div class="sumbox">${rentL.length ? `<div><span>Rental</span><span>${money(rentTotal)}</span></div>` : ''}${!rentL.length || partsOnly ? `<div><span>Parts</span><span>${money(partsOnly)}</span></div>` : ''}${!rentL.length || Number(inv.labor_total) ? `<div><span>Labor</span><span>${money(inv.labor_total)}</span></div>` : ''}
         <div><span>${inv.tax_exempt ? 'Sales tax, exempt' : `Sales tax ${qf(inv.tax_rate)}% on ${money(inv.taxable_total)}`}</span><span>${money(inv.tax)}</span></div>
         <div class="t"><span>Total</span><span>${money(inv.total)}</span></div>${Number(inv.paid) ? `<div><span>Paid</span><span>−${money(inv.paid)}</span></div>` : ''}
         ${isVoid ? '' : `<div class="due ${bal <= 0 ? 'zero' : ''}"><span>${bal <= 0 ? 'Paid in full' : 'Balance due'}</span><span>${money(Math.max(0, bal))}</span></div>`}</div></section>
@@ -3526,15 +3532,17 @@ async function viewInvoice(id, token) {
         ${pays.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>How</th><th>Reference</th><th>Taken by</th><th class="num">Amount</th><th></th></tr></thead><tbody>
           ${pays.map(p => `<tr><td class="nowrap">${esc(fmtDate(p.paid_on))}</td><td>${esc(PAY[p.method] || p.method)}</td><td>${esc(p.reference || '')}</td><td>${esc(personName(p.received_by))}</td><td class="num">${money(p.amount)}</td><td class="num"><button class="quiet danger icon-only" data-rmp="${p.id}" aria-label="Remove payment">${icon('trash')}</button></td></tr>`).join('')}</tbody></table></div>`
         : `<p class="empty">${isVoid ? 'No payments.' : 'No payments yet.'}</p>`}</section>
+      <section class="panel" id="ipaper">${skel(2)}</section>
       <section class="panel"><div class="hd"><h2>Note on this ${cs ? 'receipt' : 'invoice'}</h2><span class="saved" id="insv"></span></div><div class="bd">
         <textarea id="inote" placeholder="Prints on the ${cs ? 'receipt' : 'invoice'} above the shop note" ${isVoid ? 'disabled' : ''}>${esc(inv.notes || '')}</textarea></div></section></div>`;
   const again = () => route();
+  paperworkPanel($('#ipaper'), inv.id).catch(fail);
   for (const b of ['#ipay', '#ipay2']) { const el = $(b); if (el) el.onclick = () => paymentDialog(inv, again); }
   $('#iprint').onclick = () => (cs ? printReceipt : printInvoice)(inv, lines, pays);
   if (state.payNow === inv.id) { state.payNow = null; if (canPay) paymentDialog(inv, again); }
   const iv = $('#ivoid');
   if (iv) iv.onclick = () => {
-    openDialog(`Void invoice #${inv.id}`, `<form id="vf"><p>Voiding keeps the invoice on record but takes it off the books. Work order #${inv.work_order_id || ''} opens again so you can fix it and invoice again.</p>
+    openDialog(`Void invoice #${inv.id}`, `<form id="vf"><p>Voiding keeps the invoice on record but takes it off the books. ${inv.work_order_id ? `Work order #${inv.work_order_id} opens again so you can fix it and invoice again.` : rental ? `Rental #${rental.id} can be invoiced again.` : ''}</p>
       <div class="field"><label for="vr">Reason</label><input id="vr" name="reason" required placeholder="Wrong part billed"></div><button class="danger">Void invoice</button></form>`);
     $('#vf', dlg).onsubmit = async e => {
       e.preventDefault();
@@ -3633,7 +3641,7 @@ const QB_CSS = `@page{size:letter;margin:0.45in}
 function printInvoice(inv, lines, pays) {
   const c = inv.customers, s = state.settings;
   const partsL = lines.filter(l => l.kind !== 'labor'), laborL = lines.filter(l => l.kind === 'labor');
-  const row = l => `<tr><td>${esc(l.kind === 'labor' ? 'Labor' : l.part_number || 'Part')}</td><td>${esc(l.description)}${!l.taxable && !inv.tax_exempt && l.kind !== 'labor' ? ' (non-taxable)' : ''}</td><td class="r">${l.kind === 'labor' ? h2(l.qty) : qf(l.qty)}</td><td class="r">${Number(l.unit_price).toFixed(2)}</td><td class="r">${Number(l.line_total).toFixed(2)}</td></tr>`;
+  const row = l => `<tr><td>${esc(l.kind === 'labor' ? 'Labor' : l.kind === 'rental' ? 'Rental' : l.part_number || 'Part')}</td><td>${esc(l.description)}${!l.taxable && !inv.tax_exempt && l.kind !== 'labor' ? ' (non-taxable)' : ''}</td><td class="r">${l.kind === 'labor' ? h2(l.qty) : qf(l.qty)}</td><td class="r">${Number(l.unit_price).toFixed(2)}</td><td class="r">${Number(l.line_total).toFixed(2)}</td></tr>`;
   const body = [...partsL.map(row), ...laborL.map(row)];
   const filler = Math.max(0, 14 - body.length);
   const subtotal = Number(inv.parts_total) + Number(inv.labor_total);
@@ -5431,29 +5439,84 @@ async function viewVaultCheck(_, token) {
   $$('tr[data-id]').forEach(tr => { tr.onclick = () => { location.hash = `vitem-${tr.dataset.id}`; }; });
 }
 
-/* ---------- Vans (L&J) ----------
-   Each van and when it's out. Vanderbeek's schedule shows only the van number, out and back
-   (through the van-schedule edge function); notes and everything else stay with L&J. */
+/* ---------- Fleet and rentals (L&J) ----------
+   Fleet: vans, trailers and trucks, and when each one is out. Rentals keep their unit's out/back on
+   the schedule (van_trips) through a database trigger. Vanderbeek's schedule sees vans only, with
+   the van number and out/back times (van-schedule edge function), nothing else. */
+const UKIND = { van: 'Van', trailer: 'Trailer', truck: 'Truck' };
+const unitName = v => v ? `${UKIND[v.kind] || 'Unit'} ${v.van_number}` : 'Unit';
 const fmtOut = iso => new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const RENT_ST = { reserved: 'Reserved', out: 'Out', returned: 'Returned', cancelled: 'Cancelled' };
+const rentBadge = r => badge(r.status, RENT_ST[r.status]);
+const RATE = { day: ['day', 'days', 'Per day'], week: ['week', 'weeks', 'Per week'] };
+const rentQty = (outIso, backIso, type) => {
+  const hrs = (new Date(backIso) - new Date(outIso)) / 36e5;
+  if (!(hrs > 0)) return 1;
+  const days = Math.max(1, Math.ceil(hrs / 24 - 0.04)); // a few minutes late doesn't add a day
+  return type === 'week' ? Math.max(1, Math.ceil(days / 7)) : days;
+};
+async function signedMap(bucket, paths) {
+  const out = {};
+  if (!paths.length) return out;
+  const { data, error } = await sb.storage.from(bucket).createSignedUrls(paths, 3600);
+  if (error) throw error;
+  for (const d of data || []) if (d.signedUrl) out[d.path] = d.signedUrl;
+  return out;
+}
+// Photos are shrunk like work order photos; PDFs and paperwork photos go up as they are, so fine print stays readable.
+async function putFile(bucket, folder, file, shrink) {
+  const isImg = (file.type || '').startsWith('image/');
+  const small = shrink && isImg ? await shrinkPhoto(file) : null;
+  const ext = small ? small.ext : ((file.name || '').split('.').pop() || (isImg ? 'jpg' : 'pdf')).toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+  const type = small ? small.type : (file.type || 'application/octet-stream');
+  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { error } = await sb.storage.from(bucket).upload(path, small ? small.blob : file, { contentType: type, upsert: false });
+  if (error) throw error;
+  return { path, type, name: file.name || null };
+}
+async function uploadEach(btn, files, one) {
+  const label = btn.innerHTML;
+  btn.disabled = true;
+  let n = 0;
+  try { for (const f of files) { btn.textContent = `Uploading ${n + 1} of ${files.length}`; await one(f); n++; } }
+  finally { btn.disabled = false; btn.innerHTML = label; }
+  return n;
+}
+const fileThumb = (f, url, i) => (f.content_type || '').startsWith('image/')
+  ? `<button class="ph-t" data-f="${i}" aria-label="Open ${esc(f.name || 'photo')}">${url ? `<img src="${esc(url)}" alt="" loading="lazy">` : ''}</button>`
+  : `<a class="ph-t up" href="${esc(url || '#')}" target="_blank" rel="noopener">${icon('pdf')}<span style="margin-left:6px">${esc((f.name || 'PDF').slice(0, 28))}</span></a>`;
+function lightbox(title, url, meta, onDelete) {
+  openDialog(title, `<div class="lightbox">${url ? `<img src="${esc(url)}" alt="${esc(title)}">` : '<p class="muted">This file couldn’t be loaded.</p>'}</div>
+    <p class="muted small" style="margin:10px 0">${esc(meta)}</p>
+    <div class="row">${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${icon('download')}Full size</a>` : ''}${onDelete ? `<button class="quiet danger" id="lbdel">${icon('trash')}Delete</button>` : ''}</div>`, { wide: true });
+  const d = $('#lbdel', dlg);
+  if (d) d.onclick = guard(async () => { if (!await confirmBox('Delete', `Delete this for good?`, 'Delete', true)) return; await onDelete(); closeDialog(); ok('Deleted'); });
+}
+
+/* Fleet: the units, and when each is out */
 function vanDialog(v, after) {
   const isNew = !v.id;
-  openDialog(isNew ? 'Add a van' : `Van ${v.van_number}`, `<form id="vnf">
-    <div class="grid2"><div class="field"><label for="vn1">Van number</label><input id="vn1" name="van_number" required value="${esc(v.van_number || '')}" placeholder="12" autocomplete="off"></div>
+  openDialog(isNew ? 'Add to the fleet' : unitName(v), `<form id="vnf">
+    <div class="grid3"><div class="field"><label for="vn0">Type</label><select id="vn0" name="kind">${Object.entries(UKIND).map(([k, l]) => `<option value="${k}" ${k === (v.kind || 'van') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="field"><label for="vn1">Number</label><input id="vn1" name="van_number" required value="${esc(v.van_number || '')}" placeholder="12" autocomplete="off"></div>
       <div class="field"><label for="vn2">What it is</label><input id="vn2" name="description" value="${esc(v.description || '')}" placeholder="2022 Ford Transit 350" autocomplete="off"></div></div>
+    <div class="grid2"><div class="field"><label for="vn6">Day rate</label><input id="vn6" name="day_rate" inputmode="decimal" value="${v.day_rate ?? ''}" placeholder="0.00"></div>
+      <div class="field"><label for="vn7">Week rate</label><input id="vn7" name="week_rate" inputmode="decimal" value="${v.week_rate ?? ''}" placeholder="0.00"></div></div>
     <div class="grid2"><div class="field"><label for="vn3">Plate</label><input id="vn3" name="plate" value="${esc(v.plate || '')}" autocomplete="off"></div>
       <div class="field"><label for="vn4">VIN</label><input id="vn4" name="vin" value="${esc(v.vin || '')}" autocomplete="off"></div></div>
     <div class="field"><label for="vn5">Notes</label><textarea id="vn5" name="notes">${esc(v.notes || '')}</textarea></div>
     ${isNew ? '' : `<label class="check"><input type="checkbox" name="active" ${v.active ? 'checked' : ''}>In service</label>`}
-    <div class="row" style="margin-top:14px"><button class="primary">${isNew ? 'Add van' : 'Save'}</button></div></form>`);
+    <p class="muted small">Vans show on Vanderbeek’s schedule (number, out and back only). Trailers and trucks don’t.</p>
+    <div class="row" style="margin-top:14px"><button class="primary">${isNew ? 'Add' : 'Save'}</button></div></form>`);
   $('#vnf', dlg).onsubmit = async e => {
     e.preventDefault();
     const f = e.target, x = fd(f);
     if (!x.van_number) return;
-    const row = { van_number: x.van_number, description: blank(x.description), plate: blank(x.plate), vin: blank(x.vin), notes: blank(x.notes) };
+    const row = { kind: x.kind, van_number: x.van_number, description: blank(x.description), plate: blank(x.plate), vin: blank(x.vin), notes: blank(x.notes), day_rate: num(x.day_rate), week_rate: num(x.week_rate) };
     if (!isNew) row.active = f.active.checked;
     await busy(e.submitter, async () => {
       if (isNew) await q(sb.from('vans').insert(row)); else await q(sb.from('vans').update(row).eq('id', v.id));
-      closeDialog(); ok(isNew ? 'Van added' : 'Saved'); await after();
+      closeDialog(); ok(isNew ? `${unitName(row)} added` : 'Saved'); await after();
     });
   };
   if (isNew && finePointer()) $('#vn1', dlg).focus();
@@ -5462,11 +5525,12 @@ function tripDialog(t, vans, after) {
   const isNew = !t.id;
   const canDelete = !isNew && (isStaff() || t.created_by === state.me.id);
   const list = vans.filter(v => v.active || v.id === t.van_id);
-  openDialog(isNew ? 'Van going out' : 'Van trip', `<form id="vtf">
-    <div class="field"><label for="vt1">Van</label><select id="vt1" name="van_id" required><option value="">Pick a van</option>${list.map(v => `<option value="${v.id}" ${v.id === t.van_id ? 'selected' : ''}>Van ${esc(v.van_number)}${v.description ? ` · ${esc(v.description)}` : ''}</option>`).join('')}</select></div>
+  openDialog(isNew ? 'Out without a rental' : 'Out without a rental', `<form id="vtf">
+    <p class="muted small" style="margin-top:0">For repairs, your own use or anything that isn’t a rental. Rentals go on the schedule by themselves.</p>
+    <div class="field"><label for="vt1">Unit</label><select id="vt1" name="van_id" required><option value="">Pick one</option>${list.map(v => `<option value="${v.id}" ${v.id === t.van_id ? 'selected' : ''}>${esc(unitName(v))}${v.description ? ` · ${esc(v.description)}` : ''}</option>`).join('')}</select></div>
     <div class="grid2"><div class="field"><label for="vt2">Goes out</label><input id="vt2" name="out_at" type="datetime-local" required value="${esc(localInput(t.out_at))}"></div>
       <div class="field"><label for="vt3">Comes back</label><input id="vt3" name="back_at" type="datetime-local" required value="${esc(localInput(t.back_at))}"></div></div>
-    <div class="field"><label for="vt4">Notes</label><textarea id="vt4" name="notes" placeholder="Stays with L&amp;J. Vanderbeek only sees the van number and the times.">${esc(t.notes || '')}</textarea></div>
+    <div class="field"><label for="vt4">Notes</label><textarea id="vt4" name="notes" placeholder="Stays with L&amp;J.">${esc(t.notes || '')}</textarea></div>
     <div class="row" style="margin-top:14px"><button class="primary">Save</button>
       ${canDelete ? '<button type="button" class="quiet danger" id="vtdel">Delete</button>' : ''}</div></form>`);
   $('#vtf', dlg).onsubmit = async e => {
@@ -5482,43 +5546,48 @@ function tripDialog(t, vans, after) {
     });
   };
   const del = $('#vtdel', dlg);
-  if (del) del.onclick = guard(async () => { if (!await confirmBox('Delete', 'Delete this trip?', 'Delete', true)) return; await q(sb.from('van_trips').delete().eq('id', t.id)); closeDialog(); ok('Deleted'); await after(); });
+  if (del) del.onclick = guard(async () => { if (!await confirmBox('Delete', 'Delete this?', 'Delete', true)) return; await q(sb.from('van_trips').delete().eq('id', t.id)); closeDialog(); ok('Deleted'); await after(); });
 }
 async function viewVans(_, token) {
-  main.innerHTML = `${ph('Vans', 'When each van goes out and comes back. Vanderbeek’s schedule shows the van number and these times, nothing else.',
-    `<button class="primary" id="vtnew">${icon('plus')}Van going out</button>${isStaff() ? `<button id="vnnew">${icon('truck')}Add a van</button>` : ''}`)}
+  const staff = isStaff();
+  main.innerHTML = `${ph('Fleet', 'Vans, trailers and trucks, and when each one is out.',
+    `${staff ? `<a class="btn primary" href="#rentals">${icon('calendar')}Rentals</a><button id="vnnew">${icon('plus')}Add to the fleet</button>` : ''}<button id="vtnew">${icon('clock')}Out without a rental</button>`)}
     <section class="panel" id="vtrips">${skel()}</section>
     <section class="panel" id="vlist">${skel(2)}</section>`;
   let vans = [], trips = [];
-  const vanNo = id => vans.find(v => v.id === id)?.van_number || '?';
+  const vanOf = id => vans.find(v => v.id === id);
   const draw = () => {
     const now = new Date();
     const outNow = trips.filter(t => new Date(t.out_at) <= now && new Date(t.back_at) > now);
     const coming = trips.filter(t => new Date(t.out_at) > now);
-    const row = t => `<tr class="click" data-trip="${t.id}"><td><b>Van ${esc(vanNo(t.van_id))}</b></td><td>${esc(fmtOut(t.out_at))}</td><td>${esc(fmtOut(t.back_at))}</td><td class="muted">${esc(t.notes || '')}</td></tr>`;
+    const what = t => t.rental_id ? `Rental #${t.rental_id}` : esc(t.notes || 'Out without a rental');
+    const row = t => `<tr class="click" data-trip="${t.id}"><td><b>${esc(unitName(vanOf(t.van_id)))}</b></td><td>${esc(fmtOut(t.out_at))}</td><td>${esc(fmtOut(t.back_at))}</td><td class="${t.rental_id ? '' : 'muted'}">${what(t)}</td></tr>`;
     const table = (title, list, none) => `<div class="hd"><h2>${title}</h2><span class="muted">${list.length || ''}</span></div>${list.length
-      ? `<div class="scroll"><table class="stack"><thead><tr><th>Van</th><th>Goes out</th><th>Comes back</th><th>Notes</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`
+      ? `<div class="scroll"><table class="stack"><thead><tr><th>Unit</th><th>Goes out</th><th>Comes back</th><th>For</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`
       : `<div class="bd muted">${none}</div>`}`;
-    $('#vtrips').innerHTML = table('Out now', outNow, 'No vans out right now.') + table('Coming up', coming, 'Nothing booked. Press “Van going out” to add one.');
-    $('#vlist').innerHTML = `<div class="hd"><h2>Vans</h2><span class="muted">${vans.filter(v => v.active).length || ''}</span></div>${vans.length
-      ? `<div class="scroll"><table class="stack"><thead><tr><th>Van</th><th>What it is</th><th>Plate</th><th>Status</th></tr></thead><tbody>${vans.map(v => {
+    $('#vtrips').innerHTML = table('Out now', outNow, 'Everything is here.') + table('Coming up', coming, staff ? 'Nothing booked. Start a rental from Rentals.' : 'Nothing booked.');
+    $('#vlist').innerHTML = `<div class="hd"><h2>Fleet</h2><span class="muted">${vans.filter(v => v.active).length || ''}</span></div>${vans.length
+      ? `<div class="scroll"><table class="stack"><thead><tr><th>Unit</th><th>What it is</th><th>Plate</th>${staff ? '<th class="num">Day</th><th class="num">Week</th>' : ''}<th>Status</th></tr></thead><tbody>${vans.map(v => {
           const out = outNow.find(t => t.van_id === v.id);
-          return `<tr class="${isStaff() ? 'click' : ''}" data-van="${v.id}"><td><b>Van ${esc(v.van_number)}</b></td><td>${esc(v.description || '')}</td><td>${esc(v.plate || '')}</td><td>${!v.active ? '<span class="tag">Out of service</span>' : out ? `<span class="tag urgent">Out until ${esc(fmtOut(out.back_at))}</span>` : 'Here'}</td></tr>`;
+          return `<tr class="${staff ? 'click' : ''}" data-van="${v.id}"><td><b>${esc(unitName(v))}</b></td><td>${esc(v.description || '')}</td><td>${esc(v.plate || '')}</td>${staff ? `<td class="num">${money(v.day_rate)}</td><td class="num">${money(v.week_rate)}</td>` : ''}<td>${!v.active ? '<span class="tag">Out of service</span>' : out ? `<span class="tag urgent">Out until ${esc(fmtOut(out.back_at))}</span>` : 'Here'}</td></tr>`;
         }).join('')}</tbody></table></div>`
-      : `<div class="empty">${icon('truck')}<b>No vans yet</b>${isStaff() ? 'Press “Add a van” to put your first one in.' : 'Ask the office to add the vans.'}</div>`}`;
-    $$('tr[data-trip]').forEach(tr => { tr.onclick = () => tripDialog(trips.find(t => t.id === Number(tr.dataset.trip)), vans, load); });
-    if (isStaff()) $$('tr[data-van]').forEach(tr => { tr.onclick = () => vanDialog(vans.find(v => v.id === Number(tr.dataset.van)), load); });
+      : `<div class="empty">${icon('truck')}<b>Nothing in the fleet yet</b>${staff ? 'Press “Add to the fleet” to put in your vans, trailers and trucks.' : 'Ask the office to add the fleet.'}</div>`}`;
+    $$('tr[data-trip]').forEach(tr => {
+      const t = trips.find(x => x.id === Number(tr.dataset.trip));
+      tr.onclick = () => { if (t.rental_id) { if (staff) location.hash = `rental-${t.rental_id}`; else toast(`That’s rental #${t.rental_id}. The office handles rentals.`); } else tripDialog(t, vans, load); };
+    });
+    if (staff) $$('tr[data-van]').forEach(tr => { tr.onclick = () => vanDialog(vanOf(Number(tr.dataset.van)), load); });
   };
   const load = async () => {
     const [v, t] = await Promise.all([
-      q(sb.from('vans').select('*').order('active', { ascending: false }).order('van_number')),
+      q(sb.from('vans').select('*').order('active', { ascending: false }).order('kind').order('van_number')),
       q(sb.from('van_trips').select('*').gt('back_at', new Date().toISOString()).order('out_at').limit(500)),
     ]);
     if (!live(token)) return;
     vans = v; trips = t;
     draw();
   };
-  $('#vtnew').onclick = () => { if (!vans.some(v => v.active)) { toast(isStaff() ? 'Add a van first' : 'Ask the office to add the vans first', 'err'); return; } tripDialog({}, vans, load); };
+  $('#vtnew').onclick = () => { if (!vans.some(v => v.active)) { toast(staff ? 'Add to the fleet first' : 'Ask the office to add the fleet first', 'err'); return; } tripDialog({}, vans, load); };
   const vn = $('#vnnew'); if (vn) vn.onclick = () => vanDialog({}, load);
   await load();
   let kick = 0;
@@ -5527,7 +5596,300 @@ async function viewVans(_, token) {
     .subscribe();
 }
 
-const ROUTES = { home: viewHome, vans: viewVans, time: viewTime, schedule: viewSchedule, scan: viewScan, inventory: viewInventory, item: viewItem, 'new-item': viewNewItem, workorders: viewWorkOrders, wo: viewWO, 'new-wo': viewNewWO, customers: viewCustomers, customer: viewCustomer, employees: viewEmployees, import: viewImport, account: viewAccount,
+/* Rentals */
+async function rentalDialog(r, after) {
+  const isNew = !r.id;
+  const vans = await q(sb.from('vans').select('*').order('kind').order('van_number'));
+  const list = vans.filter(v => v.active || v.id === r.van_id);
+  if (!list.length) { toast('Add to the fleet first', 'err'); return; }
+  let cust = r.customers || null;
+  const start = new Date(); start.setMinutes(0, 0, 0); start.setHours(start.getHours() + 1);
+  const cur = { out_at: start.toISOString(), back_at: new Date(+start + 864e5).toISOString(), rate_type: 'day', qty: 1, rate: null, deposit: null, notes: '', ...r };
+  openDialog(isNew ? 'New rental' : `Rental #${r.id}`, `<form id="rnf">
+    <div class="field"><label>Customer</label><div class="row" style="flex-wrap:nowrap"><b id="rncust" style="flex:1">${cust ? esc(cust.name) : '<span class="muted">No customer picked</span>'}</b><button type="button" id="rnpick">${cust ? 'Change' : 'Pick customer'}</button></div></div>
+    <div class="field"><label for="rn1">Unit</label><select id="rn1" name="van_id" required><option value="">Pick one</option>${list.map(v => `<option value="${v.id}" ${v.id === cur.van_id ? 'selected' : ''}>${esc(unitName(v))}${v.description ? ` · ${esc(v.description)}` : ''}</option>`).join('')}</select></div>
+    <div class="grid2"><div class="field"><label for="rn2">Goes out</label><input id="rn2" name="out_at" type="datetime-local" required value="${esc(localInput(cur.out_at))}"></div>
+      <div class="field"><label for="rn3">Comes back</label><input id="rn3" name="back_at" type="datetime-local" required value="${esc(localInput(cur.back_at))}"></div></div>
+    <div class="grid3"><div class="field"><label for="rn4">Charge by</label><select id="rn4" name="rate_type">${Object.entries(RATE).map(([k, v]) => `<option value="${k}" ${k === cur.rate_type ? 'selected' : ''}>${v[2]}</option>`).join('')}</select></div>
+      <div class="field"><label for="rn5" id="rn5l">Days</label><input id="rn5" name="qty" inputmode="decimal" required value="${cur.qty}"></div>
+      <div class="field"><label for="rn6">Rate</label><input id="rn6" name="rate" inputmode="decimal" required value="${cur.rate ?? ''}" placeholder="0.00"></div></div>
+    <div class="grid2"><div class="field"><label for="rn7">Deposit</label><input id="rn7" name="deposit" inputmode="decimal" value="${cur.deposit ?? ''}" placeholder="None"></div>
+      <div class="field"><label>Before tax</label><b id="rntot" style="font:800 26px/1.4 var(--disp)"></b></div></div>
+    <div class="field"><label for="rn8">Notes</label><textarea id="rn8" name="notes" placeholder="Where it’s going, hitch or ball size, anything to remember">${esc(cur.notes || '')}</textarea></div>
+    <div class="row" style="margin-top:14px"><button class="primary">${isNew ? 'Save rental' : 'Save'}</button></div></form>`, { wide: true });
+  const f = $('#rnf', dlg);
+  const vanOf = () => vans.find(v => v.id === Number(f.van_id.value));
+  const total = () => { const qn = num(f.qty.value), rn = num(f.rate.value); $('#rntot', dlg).textContent = qn && rn !== null ? money(r2(qn * rn)) : ''; };
+  const refill = rateToo => {
+    const type = f.rate_type.value;
+    $('#rn5l', dlg).textContent = type === 'week' ? 'Weeks' : 'Days';
+    if (f.out_at.value && f.back_at.value) f.qty.value = rentQty(new Date(f.out_at.value), new Date(f.back_at.value), type);
+    const v = vanOf();
+    if (rateToo && v) { const rt = type === 'week' ? v.week_rate : v.day_rate; if (rt !== null && rt !== undefined) f.rate.value = Number(rt).toFixed(2); }
+    total();
+  };
+  f.out_at.onchange = f.back_at.onchange = () => refill(false);
+  f.rate_type.onchange = f.van_id.onchange = () => refill(true);
+  f.qty.oninput = f.rate.oninput = total;
+  $('#rn5l', dlg).textContent = cur.rate_type === 'week' ? 'Weeks' : 'Days';
+  if (isNew) refill(true); else total();
+  $('#rnpick', dlg).onclick = guard(async () => {
+    const keep = fd(f);
+    const c = await pickCustomer();
+    // the picker used the dialog; put the rental form back with what was typed
+    await rentalDialog({ ...r, ...keep, van_id: Number(keep.van_id) || r.van_id, out_at: keep.out_at ? new Date(keep.out_at).toISOString() : cur.out_at, back_at: keep.back_at ? new Date(keep.back_at).toISOString() : cur.back_at, qty: keep.qty, rate: keep.rate, deposit: keep.deposit, customers: c || cust, customer_id: (c || cust)?.id }, after);
+  });
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const x = fd(f);
+    if (!cust) { toast('Pick the customer', 'err'); return; }
+    const out = new Date(x.out_at), back = new Date(x.back_at);
+    if (!(back > out)) { toast('Comes back has to be after goes out', 'err'); return; }
+    const qn = num(x.qty), rn = num(x.rate);
+    if (!(qn > 0)) { toast(`Enter how many ${RATE[x.rate_type][1]}`, 'err'); return; }
+    if (rn === null || rn < 0) { toast('Enter the rate', 'err'); return; }
+    const row = { customer_id: cust.id, van_id: Number(x.van_id), out_at: out.toISOString(), back_at: back.toISOString(), rate_type: x.rate_type, qty: qn, rate: rn, deposit: num(x.deposit), notes: blank(x.notes) };
+    await busy(e.submitter, async () => {
+      let id = r.id;
+      if (isNew) id = (await q(sb.from('rentals').insert(row).select('id').single())).id;
+      else await q(sb.from('rentals').update(row).eq('id', r.id));
+      closeDialog(); ok(isNew ? `Rental #${id} saved` : 'Saved');
+      if (isNew) location.hash = `rental-${id}`; else await after();
+    });
+  };
+}
+async function viewRentals(_, token) {
+  let tab = store.get('rentTab', 'upcoming');
+  main.innerHTML = `${ph('Rentals', 'Reservations, what’s out, and what came back.', `<button class="primary" id="rnnew">${icon('plus')}New rental</button><a class="btn" href="#vans">${icon('truck')}Fleet</a>`)}
+    <div class="tabs" id="rtabs"></div><section class="panel" id="rlist">${skel()}</section>`;
+  let rows = [];
+  const TABS = [['upcoming', 'Reserved', r => r.status === 'reserved'], ['out', 'Out', r => r.status === 'out'], ['returned', 'Returned', r => r.status === 'returned'], ['cancelled', 'Cancelled', r => r.status === 'cancelled']];
+  const draw = () => {
+    const now = new Date();
+    $('#rtabs').innerHTML = TABS.map(([k, l, f]) => { const n = rows.filter(f).length; return `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}${n && k !== 'returned' && k !== 'cancelled' ? ` <b>${n}</b>` : ''}</button>`; }).join('');
+    $$('#rtabs button').forEach(b => { b.onclick = () => { tab = b.dataset.t; store.set('rentTab', tab); draw(); }; });
+    const list = rows.filter(TABS.find(t => t[0] === tab)[2]);
+    if (tab === 'returned' || tab === 'cancelled') list.sort((a, b) => b.back_at.localeCompare(a.back_at));
+    $('#rlist').innerHTML = list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Rental</th><th>Customer</th><th>Unit</th><th>Goes out</th><th>Comes back</th><th class="num">Before tax</th><th>Status</th></tr></thead><tbody>
+      ${list.map(r => { const late = r.status === 'out' && new Date(r.back_at) < now; return `<tr class="click" data-r="${r.id}"><td><b>#${r.id}</b></td><td>${esc(r.customers?.name || '')}</td><td>${esc(unitName(r.vans))}</td><td class="nowrap">${esc(fmtOut(r.checked_out_at || r.out_at))}</td><td class="nowrap">${esc(fmtOut(r.checked_in_at || r.back_at))}${late ? ' <span class="tag urgent">Late</span>' : ''}</td><td class="num">${money(r2(r.qty * r.rate))}</td><td>${rentBadge(r)}${r.invoice_id ? ' <span class="tag">Invoiced</span>' : ''}</td></tr>`; }).join('')}</tbody></table></div>`
+      : `<div class="empty">${icon('calendar')}<b>${tab === 'upcoming' ? 'No reservations' : tab === 'out' ? 'Nothing out right now' : tab === 'returned' ? 'Nothing returned yet' : 'Nothing cancelled'}</b>${tab === 'upcoming' ? 'Press “New rental” to book one.' : ''}</div>`;
+    $$('tr[data-r]').forEach(tr => { tr.onclick = () => { location.hash = `rental-${tr.dataset.r}`; }; });
+  };
+  const load = async () => {
+    const since = new Date(Date.now() - 90 * 864e5).toISOString();
+    const r = await q(sb.from('rentals').select('*, customers(id, name), vans(id, van_number, kind)').or(`status.in.(reserved,out),back_at.gte.${since}`).order('out_at').limit(1000));
+    if (!live(token)) return;
+    rows = r; draw();
+  };
+  $('#rnnew').onclick = guard(() => rentalDialog({}, load));
+  await load();
+  let kick = 0;
+  state.channel = sb.channel('rentals-' + Math.random().toString(36).slice(2))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'rentals' }, () => { clearTimeout(kick); kick = setTimeout(() => { if (!dlg.open && live(token)) load().catch(() => {}); }, 500); })
+    .subscribe();
+}
+const licenseState = lic => !lic || !lic.license_number ? 'missing' : lic.expires && lic.expires < todayStr() ? 'expired' : 'ok';
+async function viewRental(id, token) {
+  const r = await q(sb.from('rentals').select('*, customers(*), vans(*), invoices(id, status, total, balance)').eq('id', id).maybeSingle());
+  if (!live(token)) return;
+  if (!r) { main.innerHTML = '<div class="panel"><div class="empty"><b>That rental wasn’t found</b><a href="#rentals">Back to rentals</a></div></div>'; return; }
+  const [lic, licFiles] = await Promise.all([
+    q(sb.from('customer_licenses').select('*').eq('customer_id', r.customer_id).maybeSingle()),
+    q(sb.from('customer_files').select('id').eq('customer_id', r.customer_id).eq('kind', 'license')),
+  ]);
+  if (!live(token)) return;
+  const c = r.customers, v = r.vans, inv = r.invoices && r.invoices.status !== 'void' ? r.invoices : null;
+  const ls = licenseState(lic);
+  const late = r.status === 'out' && new Date(r.back_at) < new Date();
+  const driven = r.miles_out !== null && r.miles_back !== null ? r.miles_back - r.miles_out : null;
+  const acts = [
+    r.status === 'reserved' ? `<button class="primary" id="rcout">${icon('truck')}Check out</button>` : '',
+    r.status === 'out' ? `<button class="primary" id="rcin">${icon('check')}Check in</button>` : '',
+    inv ? `<a class="btn" href="#invoice-${inv.id}">${icon('invoices')}Invoice #${inv.id}</a>` : r.status !== 'cancelled' ? `<button id="rinv">${icon('invoices')}Make invoice</button>` : '',
+    r.status === 'reserved' || r.status === 'out' ? `<button id="redit">Edit</button>` : '',
+    r.status === 'reserved' ? `<button class="quiet danger" id="rcancel">${icon('ban')}Cancel</button>` : '',
+  ].join('');
+  main.innerHTML = `${ph(`Rental #${r.id}`, `<span class="headline-status">${rentBadge(r)}${late ? '<span class="tag urgent">Late</span>' : ''}</span><a href="#customer-${c.id}">${esc(c.name)}</a>, ${esc(unitName(v))}`, acts)}
+    ${ls !== 'ok' && r.status !== 'returned' && r.status !== 'cancelled' ? `<div class="notice bad">${icon('alert')}<span>${ls === 'missing' ? 'No driver’s license on file for this customer.' : `Their license on file expired ${esc(fmtDate(lic.expires))}.`} <a href="#customer-${c.id}">Add it on the customer page.</a></span></div>` : ''}
+    <div class="cols2">
+      <section class="panel"><div class="hd"><h2>Rental</h2></div><div class="bd"><dl class="facts">
+        <dt>Unit</dt><dd>${esc(unitName(v))}${v.description ? `, ${esc(v.description)}` : ''}${v.plate ? `<br><span class="muted">Plate ${esc(v.plate)}</span>` : ''}</dd>
+        <dt>Goes out</dt><dd>${esc(fmtOut(r.out_at))}${r.checked_out_at ? `<br><span class="muted">Checked out ${esc(fmtOut(r.checked_out_at))}${r.checked_out_by ? ` by ${esc(personName(r.checked_out_by))}` : ''}</span>` : ''}</dd>
+        <dt>Comes back</dt><dd>${esc(fmtOut(r.back_at))}${r.checked_in_at ? `<br><span class="muted">Checked in ${esc(fmtOut(r.checked_in_at))}${r.checked_in_by ? ` by ${esc(personName(r.checked_in_by))}` : ''}</span>` : ''}</dd>
+        <dt>Charge</dt><dd>${qf(r.qty)} ${RATE[r.rate_type][Number(r.qty) === 1 ? 0 : 1]} at ${money(r.rate)} = <b>${money(r2(r.qty * r.rate))}</b> before tax</dd>
+        ${r.deposit ? `<dt>Deposit</dt><dd>${money(r.deposit)}</dd>` : ''}
+        ${r.miles_out !== null ? `<dt>Miles</dt><dd>${qf(r.miles_out)} out${r.miles_back !== null ? `, ${qf(r.miles_back)} back, <b>${qf(driven)} driven</b>` : ''}</dd>` : ''}
+        ${r.notes ? `<dt>Notes</dt><dd>${esc(r.notes)}</dd>` : ''}</dl></div></section>
+      <section class="panel"><div class="hd"><h2>Customer</h2><a class="btn quiet" href="#customer-${c.id}">Open</a></div><div class="bd"><dl class="facts">
+        <dt>Name</dt><dd>${esc(c.name)}</dd>${c.phone ? `<dt>Phone</dt><dd>${esc(c.phone)}</dd>` : ''}
+        <dt>License</dt><dd>${ls === 'missing' ? '<span class="neg">Not on file</span>' : `${esc(lic.license_state || '')} ${esc(lic.license_number)}${lic.expires ? `, expires ${esc(fmtDate(lic.expires))}` : ''}${ls === 'expired' ? ' <span class="tag urgent">Expired</span>' : ''}`}${licFiles.length ? `<br><span class="muted">${licFiles.length} photo${licFiles.length === 1 ? '' : 's'} on file</span>` : ''}</dd></dl></div></section></div>
+    <div class="cols2"><section class="panel" id="rphb">${skel(2)}</section><section class="panel" id="rpha">${skel(2)}</section></div>
+    <section class="panel" id="rpaper">${skel(2)}</section>`;
+  const again = () => route();
+  rentalPhotos($('#rphb'), r, 'before').catch(fail);
+  rentalPhotos($('#rpha'), r, 'after').catch(fail);
+  if (inv) paperworkPanel($('#rpaper'), inv.id).catch(fail);
+  else $('#rpaper').innerHTML = `<div class="hd"><h2>Paperwork</h2></div><p class="empty" style="padding:16px">Rental agreements and other paperwork are kept with the invoice. ${r.status !== 'cancelled' ? 'Make the invoice to add them.' : ''}</p>`;
+  const b = id => $(id);
+  if (b('#redit')) b('#redit').onclick = guard(() => rentalDialog(r, again));
+  if (b('#rcancel')) b('#rcancel').onclick = guard(async () => { if (!await confirmBox('Cancel rental', `Cancel rental #${r.id}? ${unitName(v)} comes off the schedule.`, 'Cancel rental', true)) return; await q(sb.from('rentals').update({ status: 'cancelled' }).eq('id', r.id)); ok('Rental cancelled'); again(); });
+  if (b('#rinv')) b('#rinv').onclick = guard(async () => { const iid = await q(sb.rpc('create_rental_invoice', { p_rental_id: r.id })); ok(`Invoice #${iid} made`); location.hash = `invoice-${iid}`; });
+  if (b('#rcout')) b('#rcout').onclick = () => {
+    openDialog(`Check out ${unitName(v)}`, `<form id="cof">
+      ${ls !== 'ok' ? `<div class="notice bad">${icon('alert')}<span>${ls === 'missing' ? 'No driver’s license on file.' : 'Their license on file is expired.'}</span></div><label class="check"><input type="checkbox" name="saw" required>I checked their license</label>` : ''}
+      <div class="grid2"><div class="field"><label for="co1">Going out</label><input id="co1" name="at" type="datetime-local" required value="${esc(localInput(new Date().toISOString()))}"></div>
+        <div class="field"><label for="co2">Miles on it${v.kind === 'trailer' ? ' (if any)' : ''}</label><input id="co2" name="miles" inputmode="numeric" value="${r.miles_out ?? ''}"></div></div>
+      <div class="field"><label for="co3">Deposit taken</label><input id="co3" name="deposit" inputmode="decimal" value="${r.deposit ?? ''}" placeholder="None"></div>
+      <p class="muted small">Take the before photos on this page next: all four sides, the dash and any damage.</p>
+      <button class="primary">${icon('truck')}Check out</button></form>`);
+    $('#cof', dlg).onsubmit = async e => {
+      e.preventDefault();
+      const x = fd(e.target);
+      const miles = blank(x.miles) === null ? null : Math.round(num(x.miles));
+      if (miles !== null && !(miles >= 0)) { toast('Miles should be a number', 'err'); return; }
+      await busy(e.submitter, async () => {
+        await q(sb.from('rentals').update({ status: 'out', checked_out_at: new Date(x.at).toISOString(), checked_out_by: state.me.id, miles_out: miles, deposit: num(x.deposit) }).eq('id', r.id));
+        closeDialog(); ok(`${unitName(v)} checked out`); again();
+      });
+    };
+  };
+  if (b('#rcin')) b('#rcin').onclick = () => {
+    openDialog(`Check in ${unitName(v)}`, `<form id="cif">
+      <div class="grid2"><div class="field"><label for="ci1">Came back</label><input id="ci1" name="at" type="datetime-local" required value="${esc(localInput(new Date().toISOString()))}"></div>
+        <div class="field"><label for="ci2">Miles on it</label><input id="ci2" name="miles" inputmode="numeric" value="${r.miles_back ?? ''}" placeholder="${r.miles_out !== null ? `Went out at ${r.miles_out}` : ''}"></div></div>
+      <label class="check"><input type="checkbox" name="recount" checked>Recount the ${RATE[r.rate_type][1]} from when it actually came back</label>
+      <div class="field"><label for="ci3">Notes</label><textarea id="ci3" name="notes" placeholder="Damage, fuel, cleaning">${esc(r.notes || '')}</textarea></div>
+      <p class="muted small">Take the after photos on this page next.</p>
+      <button class="primary">${icon('check')}Check in</button></form>`);
+    $('#cif', dlg).onsubmit = async e => {
+      e.preventDefault();
+      const f = e.target, x = fd(f);
+      const at = new Date(x.at);
+      if (!(at > new Date(r.checked_out_at || r.out_at))) { toast('Came back has to be after it went out', 'err'); return; }
+      const miles = blank(x.miles) === null ? null : Math.round(num(x.miles));
+      if (miles !== null && r.miles_out !== null && miles < r.miles_out) { toast(`It went out with ${r.miles_out} miles`, 'err'); return; }
+      const patch = { status: 'returned', checked_in_at: at.toISOString(), checked_in_by: state.me.id, miles_back: miles, notes: blank(x.notes) };
+      if (f.recount.checked) patch.qty = rentQty(r.checked_out_at || r.out_at, at, r.rate_type);
+      await busy(e.submitter, async () => {
+        await q(sb.from('rentals').update(patch).eq('id', r.id));
+        closeDialog(); ok(`${unitName(v)} checked in`); again();
+      });
+    };
+  };
+}
+async function rentalPhotos(box, r, stage) {
+  const rows = await q(sb.from('rental_photos').select('*').eq('rental_id', r.id).eq('stage', stage).order('id'));
+  const urls = await signedMap('rental-photos', rows.map(p => p.path));
+  const title = stage === 'before' ? 'Before photos' : 'After photos';
+  const canAdd = r.status !== 'cancelled';
+  box.innerHTML = `<div class="hd"><h2>${title}${rows.length ? ` <span class="muted" style="font-weight:500">${rows.length}</span>` : ''}</h2>${canAdd ? `<button class="quiet" id="ph-${stage}">${icon('camera')}Add photos</button><input type="file" id="pf-${stage}" accept="image/*" multiple hidden>` : ''}</div>
+    ${rows.length ? `<div class="photos">${rows.map((p, i) => `<button class="ph-t" data-p="${i}" aria-label="Open photo ${i + 1}">${urls[p.path] ? `<img src="${esc(urls[p.path])}" alt="" loading="lazy">` : ''}</button>`).join('')}</div>`
+      : `<p class="empty" style="padding:16px">${stage === 'before' ? 'Take these at check out: all four sides, the dash and any damage.' : 'Take these at check in, the same shots as before.'}</p>`}`;
+  const again = () => rentalPhotos(box, r, stage).catch(fail);
+  const add = $(`#ph-${stage}`, box), file = $(`#pf-${stage}`, box);
+  if (add) {
+    add.onclick = () => file.click();
+    file.onchange = guard(async () => {
+      const files = [...file.files]; file.value = '';
+      if (!files.length) return;
+      try {
+        const n = await uploadEach(add, files, async f => {
+          const up = await putFile('rental-photos', String(r.id), f, true);
+          try { await q(sb.from('rental_photos').insert({ rental_id: r.id, stage, path: up.path })); }
+          catch (e) { await sb.storage.from('rental-photos').remove([up.path]); throw e; }
+        });
+        ok(`${n} photo${n === 1 ? '' : 's'} added`);
+      } finally { again(); }
+    });
+  }
+  $$('[data-p]', box).forEach(b => {
+    b.onclick = () => { const p = rows[+b.dataset.p]; lightbox(title.replace(' photos', ' photo'), urls[p.path], `Taken by ${personName(p.taken_by) || 'someone'}, ${fmtWhen(p.created_at)}`, async () => { await q(sb.from('rental_photos').delete().eq('id', p.id)); await sb.storage.from('rental-photos').remove([p.path]); again(); }); };
+  });
+}
+
+/* Paperwork kept with an invoice: rental agreements and anything else */
+const PAPER = { agreement: 'Rental agreement', other: 'Other' };
+async function paperworkPanel(box, invoiceId) {
+  const rows = await q(sb.from('invoice_files').select('*').eq('invoice_id', invoiceId).order('id'));
+  const urls = await signedMap('paperwork', rows.map(f => f.path));
+  box.innerHTML = `<div class="hd"><h2>Paperwork${rows.length ? ` <span class="muted" style="font-weight:500">${rows.length}</span>` : ''}</h2>
+      <button class="quiet" id="pwag">${icon('plus')}Rental agreement</button><button class="quiet" id="pwot">${icon('plus')}Other paperwork</button><input type="file" id="pwfile" accept="application/pdf,image/*" multiple hidden></div>
+    ${rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>File</th><th>What it is</th><th>Added</th><th></th></tr></thead><tbody>
+      ${rows.map((f, i) => `<tr><td><a href="${esc(urls[f.path] || '#')}" target="_blank" rel="noopener">${icon((f.content_type || '').startsWith('image/') ? 'photo' : 'pdf')} ${esc(f.name || 'File')}</a></td><td>${esc(PAPER[f.kind])}</td><td>${esc(personName(f.uploaded_by))}<br><span class="muted small">${esc(fmtWhen(f.created_at))}</span></td><td class="num"><button class="quiet danger icon-only" data-pwdel="${i}" aria-label="Delete ${esc(f.name || 'file')}">${icon('trash')}</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="empty" style="padding:16px">No paperwork yet. Add the signed rental agreement as a PDF or a photo of each page.</p>'}`;
+  const again = () => paperworkPanel(box, invoiceId).catch(fail);
+  const file = $('#pwfile', box);
+  let kind = 'agreement', btn = null;
+  for (const [sel, k] of [['#pwag', 'agreement'], ['#pwot', 'other']]) $(sel, box).onclick = e => { kind = k; btn = e.currentTarget; file.click(); };
+  file.onchange = guard(async () => {
+    const files = [...file.files]; file.value = '';
+    if (!files.length) return;
+    try {
+      const n = await uploadEach(btn, files, async f => {
+        const up = await putFile('paperwork', String(invoiceId), f, false);
+        try { await q(sb.from('invoice_files').insert({ invoice_id: invoiceId, kind, path: up.path, name: up.name, content_type: up.type })); }
+        catch (e) { await sb.storage.from('paperwork').remove([up.path]); throw e; }
+      });
+      ok(`${n} file${n === 1 ? '' : 's'} added`);
+    } finally { again(); }
+  });
+  $$('[data-pwdel]', box).forEach(b => {
+    b.onclick = guard(async () => {
+      const f = rows[+b.dataset.pwdel];
+      if (!await confirmBox('Delete', `Delete “${f.name || 'this file'}” for good?`, 'Delete', true)) return;
+      await q(sb.from('invoice_files').delete().eq('id', f.id));
+      await sb.storage.from('paperwork').remove([f.path]);
+      ok('Deleted'); again();
+    });
+  });
+}
+
+/* Driver's license on file (admin and office) */
+async function licensePanel(box, c) {
+  const [lic, files] = await Promise.all([
+    q(sb.from('customer_licenses').select('*').eq('customer_id', c.id).maybeSingle()),
+    q(sb.from('customer_files').select('*').eq('customer_id', c.id).eq('kind', 'license').order('id')),
+  ]);
+  const urls = await signedMap('customer-files', files.map(f => f.path));
+  const ls = licenseState(lic);
+  box.innerHTML = `<div class="hd"><h2>Driver’s license</h2><button class="quiet" id="licedit">${lic ? 'Edit' : `${icon('plus')}Add`}</button><button class="quiet" id="licadd">${icon('camera')}Photo or PDF</button><input type="file" id="licfile" accept="image/*,application/pdf" multiple hidden></div>
+    <div class="bd">${ls === 'missing' ? '<p class="neg" style="margin:0">No license on file.</p>' : `<dl class="facts"><dt>Number</dt><dd>${esc(lic.license_number)}</dd><dt>State</dt><dd>${esc(lic.license_state || '')}</dd><dt>Expires</dt><dd>${esc(fmtDate(lic.expires) || 'Not entered')}${ls === 'expired' ? ' <span class="tag urgent">Expired</span>' : ''}</dd></dl>`}</div>
+    ${files.length ? `<div class="photos" style="padding-top:0">${files.map((f, i) => fileThumb(f, urls[f.path], i)).join('')}</div>` : ''}`;
+  const again = () => licensePanel(box, c).catch(fail);
+  $('#licedit', box).onclick = () => {
+    openDialog('Driver’s license', `<form id="licf"><div class="grid3"><div class="field"><label for="li1">License number</label><input id="li1" name="license_number" required value="${esc(lic?.license_number || '')}" autocomplete="off"></div>
+      <div class="field"><label for="li2">State</label><input id="li2" name="license_state" value="${esc(lic?.license_state || 'IA')}" maxlength="2" autocomplete="off" style="text-transform:uppercase"></div>
+      <div class="field"><label for="li3">Expires</label><input id="li3" name="expires" type="date" value="${esc(lic?.expires || '')}"></div></div>
+      <button class="primary">Save</button></form>`);
+    $('#licf', dlg).onsubmit = async e => {
+      e.preventDefault();
+      const x = fd(e.target);
+      await busy(e.submitter, async () => {
+        await q(sb.from('customer_licenses').upsert({ customer_id: c.id, license_number: x.license_number, license_state: (blank(x.license_state) || '').toUpperCase() || null, expires: blank(x.expires), updated_by: state.me.id }));
+        closeDialog(); ok('License saved'); again();
+      });
+    };
+  };
+  const add = $('#licadd', box), file = $('#licfile', box);
+  add.onclick = () => file.click();
+  file.onchange = guard(async () => {
+    const files2 = [...file.files]; file.value = '';
+    if (!files2.length) return;
+    try {
+      const n = await uploadEach(add, files2, async f => {
+        const up = await putFile('customer-files', String(c.id), f, false);
+        try { await q(sb.from('customer_files').insert({ customer_id: c.id, kind: 'license', path: up.path, name: up.name, content_type: up.type })); }
+        catch (e) { await sb.storage.from('customer-files').remove([up.path]); throw e; }
+      });
+      ok(`${n} file${n === 1 ? '' : 's'} added`);
+    } finally { again(); }
+  });
+  $$('[data-f]', box).forEach(b => {
+    b.onclick = () => { const f = files[+b.dataset.f]; lightbox('Driver’s license', urls[f.path], `Added by ${personName(f.uploaded_by) || 'someone'}, ${fmtWhen(f.created_at)}`, async () => { await q(sb.from('customer_files').delete().eq('id', f.id)); await sb.storage.from('customer-files').remove([f.path]); again(); }); };
+  });
+}
+
+const ROUTES = { home: viewHome, vans: viewVans, rentals: viewRentals, rental: viewRental, time: viewTime, schedule: viewSchedule, scan: viewScan, inventory: viewInventory, item: viewItem, 'new-item': viewNewItem, workorders: viewWorkOrders, wo: viewWO, 'new-wo': viewNewWO, customers: viewCustomers, customer: viewCustomer, employees: viewEmployees, import: viewImport, account: viewAccount,
   'new-est': (id, token) => viewNewWO(id, token, 'estimate'), needs: viewNeeds, notes: viewNotes, note: viewNote, receiving: viewReceiving, receive: viewReceive, sales: viewSales, jobs: viewJobs, job: viewJob, invoices: viewInvoices, invoice: viewInvoice, bills: viewBills, orders: viewOrders, po: viewPO, reports: viewReports,
   vault: viewVault, vitem: viewVaultEntry, vedit: viewVaultEdit, vnew: (_, token) => viewVaultEdit(null, token), vcheck: viewVaultCheck };
 

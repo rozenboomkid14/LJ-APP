@@ -53,7 +53,8 @@ Deno.serve(async (req) => {
     const start = new Date(Date.parse(`${from}T00:00:00Z`) - 864e5).toISOString();
     const end = new Date(Date.parse(`${to}T00:00:00Z`) + 2 * 864e5).toISOString();
     const { data, error } = await lj.from("van_trips")
-      .select("out_at, back_at, vans!inner(van_number)")
+      .select("out_at, back_at, vans!inner(van_number, kind)")
+      .eq("vans.kind", "van") // vans only; trailers and trucks aren't shared
       .lt("out_at", end).gt("back_at", start)
       .order("out_at");
     if (error) throw error;

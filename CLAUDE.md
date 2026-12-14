@@ -30,11 +30,26 @@ Vans and the link to Vanderbeek:
   token belongs to an active Vanderbeek employee, then returns only `{van, out, back}` per trip. Keep it
   that way: never add customer, driver, destination, notes or money fields to its answer.
 
+Rentals (built 2026-12-14; admin and office only, techs see none of it):
+- Fleet (`vans`) holds vans, trailers and trucks (`kind`), each with `day_rate` and `week_rate`. Page `#vans` is
+  titled Fleet. Only `kind = 'van'` goes to Vanderbeek through `van-schedule`.
+- `rentals` (ids from 1001): customer, unit, out/back, `rate_type` day or week, `qty`, `rate`, deposit, miles out
+  and back, checked out/in by and when, `invoice_id`. Status: reserved, out, returned, cancelled.
+  Trigger `private.rentals_sync_trip` keeps one `van_trips` row per rental (so it is on the schedule and can't
+  double-book); `private.van_trips_guard` stops anyone editing that trip directly.
+- `create_rental_invoice(p_rental_id)` makes the invoice (line kind `rental`); voiding it frees the rental
+  (`private.invoices_void_rental`). Rental lines count in the reports' Parts totals for now.
+- Files, all private buckets, staff only: `rental-photos` (`rental_photos`, stage before/after), `paperwork`
+  (`invoice_files`, kind agreement/other, shown on the invoice and on its rental), `customer-files`
+  (`customer_files` kind license, plus `customer_licenses` number/state/expiry, shown on the customer page).
+- Pages: `#rentals` (`viewRentals`), `#rental-ID` (`viewRental`: check out, check in, photos, make invoice).
+  Code is the block from `/* Fleet: the units` to `const ROUTES` in app.js.
+- Tests: `tests/smoke11.py` (Fleet), `tests/smoke13.py` (rentals, photos, paperwork, licenses, tech limits).
+
 Still to do:
 - `brand/` still holds Vanderbeek's logo and truck photos. Replace them.
 - No `CNAME` and no GitHub Pages yet; L&J's domain isn't picked.
-- Rework the shop screens for rentals. Still to decide with Caleb: what's rented, day/week/mile rates,
-  deposits, check-out and return photos, rental agreement and license on file.
+- The shop screens (work orders, parts, vault) are still there from Vanderbeek; trim what L&J doesn't use.
 
 ---
 

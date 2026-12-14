@@ -225,16 +225,16 @@ def at(days, h, m=0):
     return datetime.datetime.combine(d, datetime.time(h, m)).astimezone(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S+00:00')
 TABLES['shop_settings'][0]['shop_name'] = 'L&J Transport'
 TABLES['vans'] = [
-    {'id': 1, 'van_number': '12', 'description': '2022 Ford Transit 350', 'plate': 'LJ 1012', 'vin': None, 'active': True, 'notes': None},
-    {'id': 2, 'van_number': '14', 'description': '2021 Ram ProMaster', 'plate': None, 'vin': None, 'active': True, 'notes': None},
-    {'id': 3, 'van_number': '7', 'description': 'Old Econoline', 'plate': None, 'vin': None, 'active': False, 'notes': None}]
+    {'id': 1, 'van_number': '12', 'description': '2022 Ford Transit 350', 'plate': 'LJ 1012', 'vin': None, 'active': True, 'notes': None, 'kind': 'van', 'day_rate': 89, 'week_rate': 450},
+    {'id': 2, 'van_number': '14', 'description': '2021 Ram ProMaster', 'plate': None, 'vin': None, 'active': True, 'notes': None, 'kind': 'van', 'day_rate': None, 'week_rate': None},
+    {'id': 3, 'van_number': '7', 'description': 'Old Econoline', 'plate': None, 'vin': None, 'active': False, 'notes': None, 'kind': 'van', 'day_rate': None, 'week_rate': None}]
 TABLES['van_trips'] = [
-    {'id': 1, 'van_id': 1, 'out_at': at(-1, 7), 'back_at': at(2, 17), 'notes': 'Customer pickup in Pella', 'created_by': JAKE['id']},
-    {'id': 2, 'van_id': 2, 'out_at': at(3, 8), 'back_at': at(4, 18), 'notes': None, 'created_by': ME['id']}]
+    {'id': 1, 'van_id': 1, 'out_at': at(-1, 7), 'back_at': at(2, 17), 'notes': 'Customer pickup in Pella', 'created_by': JAKE['id'], 'rental_id': None},
+    {'id': 2, 'van_id': 2, 'out_at': at(3, 8), 'back_at': at(4, 18), 'notes': None, 'created_by': ME['id'], 'rental_id': None}]
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
     ctx, pg = login(b, (1180, 820), 'ipad', False)
-    need(pg.query_selector('#hnav a[data-r=vans]') is not None, 'Vans not in the top bar')
+    need(pg.query_selector('#hnav a[data-r=vans]') is not None, 'Fleet not in the top bar')
     t = ev(pg, 'vans', 800); print('VANS:', t.replace('\n', ' | ')[:500])
     need('Out now' in t and 'Coming up' in t, 'sections missing')
     need('Out until' in pg.inner_text('#vlist'), 'van 12 not shown as out')
@@ -254,7 +254,7 @@ with sync_playwright() as p:
     need(body and json.loads(body)['van_id'] == 2 and json.loads(body)['notes'] == 'Moving job', 'trip not saved right')
     # edit a van
     pg.click('tr[data-van="1"]'); pg.wait_for_selector('#vnf'); pg.fill('#vn3', 'LJ 2012'); pg.click('#vnf button.primary'); pg.wait_for_timeout(400)
-    need('LJ 2012' in (last(n0, 'PATCH', 'vans') or ''), 'van edit not saved')
+    pv = json.loads(last(n0, 'PATCH', 'vans') or '{}'); need(pv.get('plate') == 'LJ 2012' and pv.get('day_rate') == 89 and pv.get('kind') == 'van', f'van edit not saved: {pv}')
     ctx.close()
     ctx, pg = login(b, (390, 844), 'phone', True)
     ev(pg, 'vans', 800); pg.screenshot(path=_os.path.join(OUT, 'v-phone-vans.png'), full_page=True)
